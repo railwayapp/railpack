@@ -89,7 +89,7 @@
    ],
    "inputs": [
     {
-     "image": "ghcr.io/railwayapp/railpack-builder:mise-2026.10.15"
+     "image": "ghcr.io/railwayapp/railpack-builder:mise-2026.12.3"
     }
    ],
    "name": "packages:mise",
@@ -124,7 +124,7 @@
      "path": "/opt/pnpm/bin"
     },
     {
-     "cmd": "pnpm add -g node-gyp"
+     "cmd": "pnpm add -g node-gyp@12"
     },
     {
      "cmd": "pnpm install"
@@ -180,7 +180,7 @@
    ],
    "inputs": [
     {
-     "image": "ghcr.io/railwayapp/railpack-runtime:mise-2026.10.15"
+     "image": "ghcr.io/railwayapp/railpack-runtime:mise-2026.12.3"
     }
    ],
    "name": "packages:apt:runtime"
