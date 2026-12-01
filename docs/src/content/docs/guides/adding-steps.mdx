@@ -53,46 +53,54 @@ inputs. For example, this will run the `new-step` after the `build` step.
 
 ## Including the step output in the final image
 
-By default, the entire `/app` directory is included in the final image. You can
-customize this by specifying a `deployOutputs` field. For example, this will
-include the `dist` directory in the final image.
+By default, a new step contributes its entire `/app` directory to the final
+image. Use `deployOutputs` to select which files to include. This step writes
+`dist/hello.txt` and includes only the `dist` directory from this step.
 
 ```json title="railpack.json"
 {
   "$schema": "https://schema.railpack.com",
   "steps": {
     "new-step": {
-      "commands": ["echo 'Hello, world!'"],
-      "deployOutputs": [
-        "dist"
-      ]
-    },
+      "commands": ["mkdir -p dist && echo hello > dist/hello.txt"],
+      "deployOutputs": [{ "include": ["dist"] }]
+    }
   }
 }
 ```
 
-_Note: `deployOutputs` is syntactic sugar for adding this layer to the
-`deploy.inputs` field. The above example is equivalent to._
+From your app directory, build the image and read the file:
+
+```sh
+railpack build --name railpack-steps-example .
+docker run --rm --entrypoint cat railpack-steps-example /app/dist/hello.txt
+```
+
+The second command prints `hello`.
+
+To select the same files with `deploy.inputs`, use `"..."` to keep the
+provider's inputs, then add the output from `new-step`:
 
 ```json title="railpack.json"
 {
   "$schema": "https://schema.railpack.com",
   "steps": {
     "new-step": {
-      "commands": ["echo 'Hello, world!'"],
+      "commands": ["mkdir -p dist && echo hello > dist/hello.txt"],
       "deployOutputs": []
-    },
+    }
   },
   "deploy": {
     "inputs": [
+      "...",
       { "step": "new-step", "include": ["dist"] }
     ]
   }
 }
 ```
 
-Setting the `deployOutputs` to an empty array will mean that no files from the
-step are included in the final image and therefore no commands will be executed.
+The empty `deployOutputs` array disables automatic inclusion for this step.
+The explicit `deploy.inputs` entry still uses the step to supply `dist`.
 
 ## Running commands that affect the runtime image
 
