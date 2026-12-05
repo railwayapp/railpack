@@ -6,6 +6,49 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestRequirementIncludePath(t *testing.T) {
+	tests := []struct {
+		line string
+		path string
+	}{
+		{line: "-r backend/requirements.txt", path: "backend/requirements.txt"},
+		{line: "-rbackend/requirements.txt", path: "backend/requirements.txt"},
+		{line: "--requirement backend/requirements.txt", path: "backend/requirements.txt"},
+		{line: "--requirement=backend/requirements.txt", path: "backend/requirements.txt"},
+		{line: "  -r backend/requirements.txt  ", path: "backend/requirements.txt"},
+		{line: "-r backend/requirements.txt # production", path: "backend/requirements.txt"},
+		{line: "-r \"backend/requirements.txt\"", path: "backend/requirements.txt"},
+		{line: "# -r backend/requirements.txt", path: ""},
+		{line: "-c backend/constraints.txt", path: ""},
+		{line: "fastapi>=0.115.5", path: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.line, func(t *testing.T) {
+			require.Equal(t, tt.path, requirementIncludePath(tt.line))
+		})
+	}
+}
+
+func TestResolveRequirementsInclude(t *testing.T) {
+	resolved, ok := resolveRequirementsInclude("requirements.txt", "backend/requirements.txt")
+	require.True(t, ok)
+	require.Equal(t, "backend/requirements.txt", resolved)
+
+	resolved, ok = resolveRequirementsInclude("backend/requirements.txt", "../requirements/base.txt")
+	require.True(t, ok)
+	require.Equal(t, "requirements/base.txt", resolved)
+
+	_, ok = resolveRequirementsInclude("requirements.txt", "../../etc/passwd")
+	require.False(t, ok)
+
+	_, ok = resolveRequirementsInclude("requirements.txt", "/etc/passwd")
+	require.False(t, ok)
+
+	_, ok = resolveRequirementsInclude("requirements.txt", "https://example.com/requirements.txt")
+	require.False(t, ok)
+}
+
 func TestDependencyStringMatchesRequestedExtras(t *testing.T) {
 	tests := []struct {
 		name                string

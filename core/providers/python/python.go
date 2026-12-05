@@ -9,7 +9,6 @@ import (
 	"github.com/charmbracelet/log"
 	"github.com/railwayapp/railpack/core/generate"
 	"github.com/railwayapp/railpack/core/plan"
-	"github.com/railwayapp/railpack/core/resolver"
 	"github.com/railwayapp/railpack/internal/utils"
 )
 
@@ -164,8 +163,8 @@ func (p *PythonProvider) GetStartCommand(ctx *generate.GenerateContext) string {
 		startCommand = fmt.Sprintf("uvicorn %s:app --host 0.0.0.0 --port ${PORT:-8000}", mainModule)
 	}
 
-	// fastapi's standard extra installs uvicorn without a direct server dependency
-	if p.isFastapi(ctx) && hasMainPythonFile && (p.usesProductionDep(ctx, "uvicorn") || p.usesProductionDep(ctx, "fastapi[standard]")) {
+	// these extras install uvicorn without a direct server dependency
+	if p.isFastapi(ctx) && hasMainPythonFile && p.fastapiUsesUvicorn(ctx) {
 		startCommand = fmt.Sprintf("uvicorn %s:app --host 0.0.0.0 --port ${PORT:-8000}", mainModule)
 	}
 
@@ -430,32 +429,7 @@ func (p *PythonProvider) InstallMisePackages(ctx *generate.GenerateContext, mise
 	// https://mise.jdx.dev/lang/python.html#python.compile
 	miseStep.AddMiseSetting("python.compile", false)
 
-	p.suggestExplicitPythonVersion(ctx)
-}
-
-// suggests an explicit interpreter when requires-python is present and the default is still selected
-//
-// - mise deliberately does not select interpreters from compatibility ranges
-// - resolving combined bounds, compatible releases (~=), and exclusions (!=) here would need a separate pep 440 resolver
-//
-// https://github.com/jdx/mise/discussions/4258
-func (p *PythonProvider) suggestExplicitPythonVersion(ctx *generate.GenerateContext) {
-	if pkg := ctx.Resolver.Get("python"); pkg == nil || pkg.Source != resolver.DefaultSource {
-		return
-	}
-
-	var manifest pyprojectManifest
-	if err := ctx.App.ReadTOML("pyproject.toml", &manifest); err != nil {
-		return
-	}
-	if strings.TrimSpace(manifest.Project.RequiresPython) == "" {
-		return
-	}
-
-	ctx.Logger.LogSuggestion(
-		"`requires-python` in `pyproject.toml` does not select the Python version. Set `.python-version` or `RAILPACK_PYTHON_VERSION` to a compatible version",
-		"/config/resolving-errors#python-version-mismatch",
-	)
+	p.resolveRequiresPython(ctx, miseStep, python)
 }
 
 func (p *PythonProvider) GetPythonEnvVars(ctx *generate.GenerateContext) map[string]string {
@@ -634,6 +608,26 @@ func (p *PythonProvider) isFlask(ctx *generate.GenerateContext) bool {
 
 func (p *PythonProvider) isFastapi(ctx *generate.GenerateContext) bool {
 	return p.usesProductionDep(ctx, "fastapi")
+}
+
+// FastAPI's package metadata installs uvicorn[standard] from each of these extras.
+// https://github.com/fastapi/fastapi/blob/master/pyproject.toml
+var fastapiUvicornExtras = []string{
+	"standard",
+	"standard-no-fastapi-cloud-cli",
+	"all",
+}
+
+func (p *PythonProvider) fastapiUsesUvicorn(ctx *generate.GenerateContext) bool {
+	if p.usesProductionDep(ctx, "uvicorn") {
+		return true
+	}
+	for _, extra := range fastapiUvicornExtras {
+		if p.usesProductionDep(ctx, "fastapi["+extra+"]") {
+			return true
+		}
+	}
+	return false
 }
 
 func (p *PythonProvider) getRuntime(ctx *generate.GenerateContext) string {
