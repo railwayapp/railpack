@@ -11,7 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRequiresPythonSuggestsExplicitVersionWhenUsingDefault(t *testing.T) {
+func TestRequiresPythonSelectsSupportedMinorOrSuggestsExplicitVersion(t *testing.T) {
+	// DEFAULT_PYTHON_VERSION is 3.13, which misses <3.13. The newest supported match is 3.12.
 	const pyproject = "[project]\nrequires-python = \">=3.11,<3.13\"\n"
 	tests := []struct {
 		name                    string
@@ -23,14 +24,66 @@ func TestRequiresPythonSuggestsExplicitVersionWhenUsingDefault(t *testing.T) {
 		expectSuggestion        bool
 	}{
 		{
-			name:              "constraint with no version selection",
+			name:              "upper bound excludes the default",
 			pyprojectContents: pyproject,
+			expectedVersion:   "3.12",
+			expectedSource:    requiresPythonVersionSource,
+		},
+		{
+			name:              "spaced comparison operators",
+			pyprojectContents: "[project]\nrequires-python = \">= 3.11, < 3.13\"\n",
+			expectedVersion:   "3.12",
+			expectedSource:    requiresPythonVersionSource,
+		},
+		{
+			name:              "excluding one patch still selects that minor",
+			pyprojectContents: "[project]\nrequires-python = \">=3.11,<3.13,!=3.12.0\"\n",
+			expectedVersion:   "3.12",
+			expectedSource:    requiresPythonVersionSource,
+		},
+		{
+			// 3.13 satisfies >=3.9, so the build stays on the default and stays quiet
+			name:              "default satisfies an open lower bound",
+			pyprojectContents: "[project]\nrequires-python = \">=3.9\"\n",
+		},
+		{
+			name:              "oldest supported minor is selected when it is the newest match",
+			pyprojectContents: "[project]\nrequires-python = \">=3.10,<3.11\"\n",
+			expectedVersion:   "3.10",
+			expectedSource:    requiresPythonVersionSource,
+		},
+		{
+			// 3.14 and 3.15 both satisfy; the newest supported minor wins
+			name:              "floor above the default selects a newer minor",
+			pyprojectContents: "[project]\nrequires-python = \">=3.14\"\n",
+			expectedVersion:   "3.15",
+			expectedSource:    requiresPythonVersionSource,
+		},
+		{
+			name:              "no supported minor satisfies the range",
+			pyprojectContents: "[project]\nrequires-python = \">=3.20\"\n",
 			expectSuggestion:  true,
 		},
 		{
-			// these operators verify the tip does not depend on interpreting version constraints
-			name:              "compatible release and exclusion specifiers",
+			name:              "patch cap inside a minor falls back to the suggestion",
+			pyprojectContents: "[project]\nrequires-python = \">=3.12.0,<3.12.5\"\n",
+			expectSuggestion:  true,
+		},
+		{
+			// semver would misread these PEP 440 operators, so the tip stays the fallback
+			name:              "compatible release specifier",
 			pyprojectContents: "[project]\nrequires-python = \"~=3.12.0,!=3.12.1\"\n",
+			expectSuggestion:  true,
+		},
+		{
+			name:              "wildcard equality specifier",
+			pyprojectContents: "[project]\nrequires-python = \"==3.12.*\"\n",
+			expectSuggestion:  true,
+		},
+		{
+			// semver would treat <=3.12 as every 3.12 patch, which is wider than PEP 440
+			name:              "patchless less-than-or-equal falls back to the suggestion",
+			pyprojectContents: "[project]\nrequires-python = \">=3.11,<=3.12\"\n",
 			expectSuggestion:  true,
 		},
 		{
@@ -57,6 +110,14 @@ func TestRequiresPythonSuggestsExplicitVersionWhenUsingDefault(t *testing.T) {
 			pyprojectContents:       pyproject,
 			configuredPythonVersion: "3.12",
 			expectedVersion:         "3.12",
+			expectedSource:          "RAILPACK_PYTHON_VERSION",
+		},
+		{
+			// an explicit pin stays in place even when it misses requires-python
+			name:                    "explicit version is kept when it misses requires-python",
+			pyprojectContents:       pyproject,
+			configuredPythonVersion: "3.13",
+			expectedVersion:         "3.13",
 			expectedSource:          "RAILPACK_PYTHON_VERSION",
 		},
 		{
