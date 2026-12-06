@@ -99,6 +99,6 @@ dependencies:
         repo_id: 209873006
     'jdx/mise-action@v5':
         ref: 'v5'
-        commit: 'sha1-924e7c586e33d7d4bae9c14e26c5d22e2beb6e78'
+        commit: 'sha1-7e2b3c3d1450331892809a84e22e30e3f52c1e92'
         owner_id: 216188
         repo_id: 738284564
