@@ -7,6 +7,48 @@ tableOfContents:
   maxHeadingLevel: 2
 ---
 
+## v0.45.0
+December 2, 2026 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.45.0)
+
+### Breaking Changes
+
+* **Default runtime versions:** New unpinned builds use Go 1.26, Rust 1.98, and pnpm 12 instead of older defaults that no longer receive security updates. ([#823]([#823](https://github.com/railwayapp/railpack/pull/823)#user-content-breaking-changes))
+
+### Providers
+
+#### New
+
+* **Procfile:** Builds that take their start command from a Procfile now log a warning linking to the [Procfile format](https://railpack.com/config/procfile#format) docs. If a start command is set in `railpack.json`, `RAILPACK_START_CMD`, or the CLI, the Procfile is skipped and no warning appears. Fix fully quoted lines like `web: 'python main.py'` by removing the outer quotes, since quotes are now passed through to `/bin/bash -c`. by @iloveitaly in [#829](https://github.com/railwayapp/railpack/pull/829)
+
+#### Fixed
+
+* **Security defaults:** Unpinned [Go](https://railpack.com/languages/golang), [Rust](https://railpack.com/languages/rust), and pnpm builds now default to Go 1.26, Rust 1.98, and pnpm 12, while browser and Python images install current Debian 13 system packages. by @iloveitaly in [#823](https://github.com/railwayapp/railpack/pull/823)
+
+### CLI
+
+#### New
+
+* **Default platform:** When `--platform` is omitted, builds now respect `DOCKER_DEFAULT_PLATFORM` before falling back to the CLI host CPU. Set `DOCKER_DEFAULT_PLATFORM=linux/amd64` when building through `DOCKER_HOST` against a remote daemon with a different CPU, or pass `--platform` to override it. See the [CLI reference](https://railpack.com/reference/cli) for details. by @iloveitaly in [#819](https://github.com/railwayapp/railpack/pull/819)
+
+#### Fixed
+
+* **deployOutputs:** `deployOutputs` in `railpack.json` steps now accepts plain path strings like `"dist"` alongside filter objects, matching the [adding-steps guide](https://railpack.com/guides/adding-steps). by @iloveitaly in [#830](https://github.com/railwayapp/railpack/pull/830)
+
+**Full Changelog**: [v0.44.0...v0.45.0](https://github.com/railwayapp/railpack/compare/v0.44.0...v0.45.0)
+
+## v0.44.0
+November 26, 2026 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.44.0)
+
+### What's Changed
+* fix(buildkit): honor no-cache in the Docker frontend by @iloveitaly in [#837](https://github.com/railwayapp/railpack/pull/837)
+* docs(skills): close unreviewed PRs during issue triage by @iloveitaly in [#822](https://github.com/railwayapp/railpack/pull/822)
+* Report static site output in build metadata by @Phineas in [#866](https://github.com/railwayapp/railpack/pull/866)
+
+### New Contributors
+* @Phineas made their first contribution in [#866](https://github.com/railwayapp/railpack/pull/866)
+
+**Full Changelog**: [v0.43.1...v0.44.0](https://github.com/railwayapp/railpack/compare/v0.43.1...v0.44.0)
+
 ## v0.43.1
 November 23, 2026 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.43.1)
 
@@ -872,47 +914,6 @@ December 19, 2025 · [GitHub release](https://github.com/railwayapp/railpack/rel
 * fix builder mise location by @coffee-cup in [#393](https://github.com/railwayapp/railpack/pull/393)
 
 **Full Changelog**: [v0.15.1...v0.15.2](https://github.com/railwayapp/railpack/compare/v0.15.1...v0.15.2)
-
-## v0.15.1
-December 1, 2025 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.15.1)
-
-### What's Changed
-* perf: optimize plan command for large monorepos by @coffee-cup in [#382](https://github.com/railwayapp/railpack/pull/382)
-* fix: deduplicate deploy inputs when using --build-cmd by @coffee-cup in [#381](https://github.com/railwayapp/railpack/pull/381)
-
-**Full Changelog**: [v0.15.0...v0.15.1](https://github.com/railwayapp/railpack/compare/v0.15.0...v0.15.1)
-
-## v0.15.0
-November 29, 2025 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.15.0)
-
-### What's Changed
-* chore: mise update 2025.11.8 by @iloveitaly in [#377](https://github.com/railwayapp/railpack/pull/377)
-* fix: consider exclude patterns when determining LLB merge eligibility by @coffee-cup in [#380](https://github.com/railwayapp/railpack/pull/380)
-
-**Full Changelog**: [v0.14.0...v0.15.0](https://github.com/railwayapp/railpack/compare/v0.14.0...v0.15.0)
-
-## v0.14.0
-November 24, 2025 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.14.0)
-
-### Providers
-
-#### New
-
-*   **C/C++:** We've added a [C/C++ provider](https://railpack.com/languages/cpp) supporting CMake and Meson build systems. by @aleksrutins in [#319](https://github.com/railwayapp/railpack/pull/319)
-*   **Python:** We've added automatic start command detection for [FastAPI](https://railpack.com/languages/python) applications using `uvicorn`. by @iloveitaly in [#353](https://github.com/railwayapp/railpack/pull/353)
-
-#### Fixed
-
-*   **Python:** We've fixed detection of `psycopg` (v3) to ensure required system dependencies (libpq) are installed. by @iloveitaly in [#350](https://github.com/railwayapp/railpack/pull/350)
-*   **General:** We've replaced fuzzy file matching with exact checks to prevent false positives when detecting providers. by @iloveitaly in [#347](https://github.com/railwayapp/railpack/pull/347)
-
-### CLI
-
-#### Fixed
-
-*   **General:** `mise` configuration files in the application directory are now automatically trusted, suppressing "untrusted config" warnings. by @iloveitaly in [#352](https://github.com/railwayapp/railpack/pull/352)
-
-**Full Changelog**: [v0.13.0...v0.14.0](https://github.com/railwayapp/railpack/compare/v0.13.0...v0.14.0)
 
 ## Older releases
 
