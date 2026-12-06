@@ -2,6 +2,8 @@ package node
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/railwayapp/railpack/core/app"
@@ -367,6 +369,87 @@ func TestPlaywrightInstallationIsOptIn(t *testing.T) {
 		))
 		require.Contains(t, ctx.Deploy.AptPackages, "libnss3")
 	})
+}
+
+func TestCorepackPackageMatchesNodeCompatibility(t *testing.T) {
+	tests := []struct {
+		nodeVersion string
+		want        string
+	}{
+		{"14.14.0", "corepack@0.17"},
+		{"16.19.0", "corepack@0.17"},
+		{"16.20.0", "corepack@0.20"},
+		{"18.17.0", "corepack@0.20"},
+		{"18.17.1", "corepack@0.33"},
+		{"18.20.8", "corepack@0.33"},
+		{"20.9.0", "corepack@0.20"},
+		{"20.10.0", "corepack@0.34"},
+		{"20.20.2", "corepack@0.34"},
+		{"21.7.3", "corepack@0.30"},
+		{"22.10.0", "corepack@0.30"},
+		{"22.11.0", "corepack@0.34"},
+		{"22.22.1", "corepack@0.34"},
+		{"22.22.2", "corepack@latest"},
+		{"23.11.1", "corepack@0.33"},
+		{"24.14.1", "corepack@0.34"},
+		{"24.15.0", "corepack@latest"},
+		{"25.9.0", "corepack@0.34"},
+		{"26.0.0", "corepack@latest"},
+		{"28.0.0", "corepack@latest"},
+		{"", "corepack@latest"},
+		{"lts", "corepack@latest"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.nodeVersion, func(t *testing.T) {
+			require.Equal(t, tt.want, corepackPackage(tt.nodeVersion))
+		})
+	}
+}
+
+func TestCorepackSelectionUsesResolvedNodeVersion(t *testing.T) {
+	tests := []struct {
+		name        string
+		nodeEngines string
+		wantPkg     string
+	}{
+		{
+			name:        "node 18 range pins corepack 0.33",
+			nodeEngines: ">=18",
+			wantPkg:     "corepack@0.33",
+		},
+		{
+			name:        "node 20 pins corepack 0.34",
+			nodeEngines: "20",
+			wantPkg:     "corepack@0.34",
+		},
+		{
+			name:        "node 24 keeps corepack latest",
+			nodeEngines: "24",
+			wantPkg:     "corepack@latest",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tmpDir := t.TempDir()
+			manifest := fmt.Sprintf(`{
+				"packageManager": "npm@10.9.2",
+				"engines": {"node": %q},
+				"scripts": {"start": "node index.js"}
+			}`, tt.nodeEngines)
+			require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "package.json"), []byte(manifest), 0o644))
+			ctx := testingUtils.CreateGenerateContext(t, tmpDir)
+			provider := NodeProvider{}
+
+			require.NoError(t, provider.Initialize(ctx))
+			require.NoError(t, provider.Plan(ctx))
+
+			wantShellCmd := fmt.Sprintf("npm i -g %s && corepack enable && corepack prepare --activate", tt.wantPkg)
+			wantExecCmd := plan.NewExecShellCommand(wantShellCmd).(plan.ExecCommand).Cmd
+			require.True(t, nodeStepHasExecCommand(ctx, "install", wantExecCmd))
+		})
+	}
 }
 
 func nodeStepHasExecCommand(
