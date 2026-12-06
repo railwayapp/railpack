@@ -430,9 +430,7 @@ func (p *NodeProvider) applyNodeVersionResolution(ctx *generate.GenerateContext,
 	// however, ENV-level config should always win which is why we check that ENV right after this block
 
 	if p.packageJson != nil && p.packageJson.Engines != nil && p.packageJson.Engines["node"] != "" {
-		if !ctx.Resolver.HasCustomConfig("node") {
-			miseStep.Version(nodeToolRef, p.packageJson.Engines["node"], "package.json > engines > node")
-		}
+		miseStep.Version(nodeToolRef, p.packageJson.Engines["node"], "package.json > engines > node")
 	}
 
 	if envVersion, varName := ctx.Env.GetConfigVariable("NODE_VERSION"); envVersion != "" {

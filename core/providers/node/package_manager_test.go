@@ -176,6 +176,32 @@ func TestGetPackageManagerPackages_PnpmVersionPrecedence(t *testing.T) {
 	})
 }
 
+func TestGetPackageManagerPackages_YarnCustomConfigStillSkipsMiseInstall(t *testing.T) {
+	tmpDir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "package.json"), []byte("{}"), 0o644))
+
+	ctx := testingUtils.CreateGenerateContext(t, tmpDir)
+	miseStep := ctx.NewMiseStepBuilder("test")
+
+	// Custom yarn config conflicts with the packageManager version that corepack will activate.
+	yarnRef := miseStep.Default("yarn", "1.22.22")
+	miseStep.Version(yarnRef, "1.22.22", resolver.CustomConfigSource)
+
+	pm := "yarn@4.5.0"
+	packageJson := &PackageJson{PackageManager: &pm}
+
+	PackageManagerYarnBerry.GetPackageManagerPackages(ctx, packageJson, miseStep)
+
+	yarn := ctx.Resolver.Get("yarn")
+	require.NotNil(t, yarn)
+	require.Equal(t, "1.22.22", yarn.Version)
+	require.Equal(t, resolver.CustomConfigSource, yarn.Source)
+
+	// The resolver blocks the packageManager version write above, but skipping the mise
+	// install must still happen so corepack remains the only yarn installer.
+	require.True(t, yarn.SkipMiseInstall)
+}
+
 func TestYarnBerryNodeModulesFollowsNodeLinker(t *testing.T) {
 	tests := []struct {
 		name   string

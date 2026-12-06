@@ -240,7 +240,8 @@ func (c *GenerateContext) applyPackagesFromConfig() {
 	miseStep := c.GetMiseStepBuilder()
 
 	// railpack.json supports defining custom packages, if we find them we seed the mise builder versions with those user-specified values
-	// other more specific version definitions (such as package.json, ENV vars, etc) will take precedence over these
+	// these take precedence over other version definitions (such as package.json, ENV vars, etc): seeding them up front lets
+	// providers make version-dependent decisions with the configured version, and the resolver refuses overwrites from other sources
 	for _, pkg := range slices.Sorted(maps.Keys(c.Config.Packages)) {
 		version := c.Config.Packages[pkg]
 		pkgRef := miseStep.Default(pkg, version)
