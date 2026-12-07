@@ -82,7 +82,7 @@
    ],
    "inputs": [
     {
-     "image": "ghcr.io/railwayapp/railpack-builder:mise-2026.12.3"
+     "image": "ghcr.io/railwayapp/railpack-builder:mise-2026.12.4"
     }
    ],
    "name": "packages:apt:build"
@@ -205,7 +205,7 @@
    ],
    "inputs": [
     {
-     "image": "ghcr.io/railwayapp/railpack-runtime:mise-2026.12.3"
+     "image": "ghcr.io/railwayapp/railpack-runtime:mise-2026.12.4"
     }
    ],
    "name": "packages:apt:runtime"
