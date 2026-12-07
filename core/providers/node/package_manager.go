@@ -197,7 +197,7 @@ func (p PackageManager) installDeps(ctx *generate.GenerateContext, install *gene
 
 			// The path must be added before `pnpm add -g`, otherwise pnpm errors that the global bin dir is not in PATH
 			install.AddPaths([]string{pnpmBinPath})
-			install.AddCommand(plan.NewExecCommand("pnpm add -g node-gyp"))
+			install.AddCommand(plan.NewExecCommand("pnpm add -g " + nodeGypPackage(ctx.Resolver.ResolveVersion("node"))))
 		}
 
 		if ctx.App.HasFile("pnpm-lock.yaml") {
@@ -235,6 +235,36 @@ func usesPnpmBinSubdir(version string) bool {
 	return pnpmVersion.Compare(pnpmPathLayoutVersion) >= 0
 }
 
+// Keep the latest node-gyp unpinned where supported; older Node releases need a compatible major.
+// Ranges follow engines.node in each node-gyp major's package.json, newest first.
+// https://github.com/nodejs/node-gyp/blob/main/package.json
+func nodeGypPackage(nodeVersion string) string {
+	version, err := semver.NewVersion(nodeVersion)
+	if err != nil {
+		return "node-gyp"
+	}
+
+	for _, compatibility := range []struct {
+		nodeRange string
+		pkg       string
+	}{
+		{"^22.22.2 || ^24.15.0 || >=26.0.0", "node-gyp"},
+		{"^20.17.0 || >=22.9.0", "node-gyp@12"},
+		{"^18.17.0 || >=20.5.0", "node-gyp@11"},
+		{"^16.14.0 || >=18.0.0", "node-gyp@10"},
+		{"^12.13.0 || ^14.13.0 || >=16.0.0", "node-gyp@9"},
+	} {
+		constraint, err := semver.NewConstraint(compatibility.nodeRange)
+		if err != nil {
+			panic(err)
+		}
+		if constraint.Check(version) {
+			return compatibility.pkg
+		}
+	}
+
+	return "node-gyp"
+}
 func (p PackageManager) PruneDeps(ctx *generate.GenerateContext, prune *generate.CommandStepBuilder) {
 	prune.AddCache(p.GetInstallCache(ctx))
 
