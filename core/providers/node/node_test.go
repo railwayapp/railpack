@@ -8,6 +8,7 @@ import (
 
 	"github.com/railwayapp/railpack/core/app"
 	"github.com/railwayapp/railpack/core/generate"
+	"github.com/railwayapp/railpack/core/logger"
 	"github.com/railwayapp/railpack/core/plan"
 	testingUtils "github.com/railwayapp/railpack/core/testing"
 	"github.com/stretchr/testify/require"
@@ -23,6 +24,7 @@ func TestNode(t *testing.T) {
 		pnpmVersion    string
 		pnpmSource     string
 		envVars        map[string]string
+		deprecated     bool
 	}{
 		{
 			name:           "npm",
@@ -45,6 +47,7 @@ func TestNode(t *testing.T) {
 			nodeVersion:    "20",
 			pnpmVersion:    "10.4.1",
 			pnpmSource:     "idiomatic-version-file",
+			deprecated:     true,
 		},
 		{
 			name:           "pnpm",
@@ -136,6 +139,25 @@ func TestNode(t *testing.T) {
 						require.Equal(t, tt.pnpmSource, pnpmVersion.Source)
 					}
 				}
+
+				if ctx.Resolver.Get("node") != nil {
+					require.NotEmpty(t, ctx.Metadata.Get("nodeRuntimeVersion"))
+				}
+
+				if packageManagerPackage := tt.packageManager.misePackageName(); packageManagerPackage != "" {
+					require.NotEmpty(t, ctx.Metadata.Get("nodePackageManagerVersion"))
+				} else {
+					require.Empty(t, ctx.Metadata.Get("nodePackageManagerVersion"))
+				}
+
+				hasDeprecation := false
+				for _, log := range ctx.Logger.Logs {
+					if log.Level == logger.Deprecation {
+						hasDeprecation = true
+						break
+					}
+				}
+				require.Equal(t, tt.deprecated, hasDeprecation)
 			}
 		})
 	}
