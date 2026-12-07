@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	semver "github.com/Masterminds/semver/v3"
 	"github.com/charmbracelet/log"
 	"github.com/railwayapp/railpack/core/app"
 	"github.com/railwayapp/railpack/core/generate"
@@ -406,12 +407,13 @@ func (p *NodeProvider) InstallNodeDeps(ctx *generate.GenerateContext, install *g
 		})
 		ctx.Logger.LogInfo("Installing %s@%s with Corepack", pmName, pmVersion)
 
+		corepackPkg := corepackPackage(ctx.Resolver.ResolveVersion("node"))
 		install.AddCommands([]plan.Command{
 			plan.NewCopyCommand(findPackageManifest(ctx.App)),
 			// corepack will detect the package manager version from package.json, safe to assume the user is properly
 			// specifying the version they want there, no need to check other version specifications.
 			// corepack *used* to be bundled with node, but as of v25 it's not, so we install it explicitly
-			plan.NewExecShellCommand("npm i -g corepack@latest && corepack enable && corepack prepare --activate"),
+			plan.NewExecShellCommand(fmt.Sprintf("npm i -g %s && corepack enable && corepack prepare --activate", corepackPkg)),
 		})
 	}
 	install.AddCommands([]plan.Command{
@@ -422,6 +424,39 @@ func (p *NodeProvider) InstallNodeDeps(ctx *generate.GenerateContext, install *g
 	})
 
 	p.packageManager.installDependencies(ctx, p.workspace, install, p.usesCorepack())
+}
+
+// MAINTENANCE keep this compatibility table aligned with engines.node in the latest corepack release, adding a new pinned minor entry when corepack@latest bumps its minimum Node version
+// https://github.com/nodejs/corepack/blob/main/package.json
+// https://registry.npmjs.org/corepack
+// Keep the latest corepack where supported; older Node releases need a compatible minor line, newest first.
+func corepackPackage(nodeVersion string) string {
+	version, err := semver.NewVersion(nodeVersion)
+	if err != nil {
+		return "corepack@latest"
+	}
+
+	for _, compatibility := range []struct {
+		nodeRange string
+		pkg       string
+	}{
+		{"^22.22.2 || ^24.15.0 || >=26.0.0", "corepack@latest"},
+		{"^20.10.0 || ^22.11.0 || >=24.0.0", "corepack@0.34"},
+		{"^18.17.1 || ^20.10.0 || >=22.11.0", "corepack@0.33"},
+		{"^18.17.1 || >=20.10.0", "corepack@0.30"},
+		{">=16.20.0", "corepack@0.20"},
+		{">=14.14.0", "corepack@0.17"},
+	} {
+		constraint, err := semver.NewConstraint(compatibility.nodeRange)
+		if err != nil {
+			panic(err)
+		}
+		if constraint.Check(version) {
+			return compatibility.pkg
+		}
+	}
+
+	return "corepack@latest"
 }
 
 // resolve node version from package.json or ENV (takes precedence over mise or railpack defaults)

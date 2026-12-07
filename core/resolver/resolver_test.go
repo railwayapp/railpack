@@ -154,3 +154,47 @@ func TestResolverVersionPreservesCustomConfig(t *testing.T) {
 	resolver.Version(pnpm, "12", CustomConfigSource)
 	require.Equal(t, "12", resolver.Get("pnpm").Version)
 }
+
+func TestResolveVersionReturnsResolvedOrFallback(t *testing.T) {
+	t.Run("returns concrete resolved version", func(t *testing.T) {
+		r, err := NewResolver(mise.TestInstallDir)
+		require.NoError(t, err)
+
+		r.Default("node", "18")
+
+		resolved := r.ResolveVersion("node")
+		assert.Equal(t, "18.20.8", resolved)
+	})
+
+	t.Run("falls back to requested version on resolution failure", func(t *testing.T) {
+		r, err := NewResolver(mise.TestInstallDir)
+		require.NoError(t, err)
+
+		node := r.Default("node", "18.20")
+		r.SetVersionAvailable(node, func(version string) bool {
+			return false
+		})
+
+		assert.Equal(t, "18.20", r.ResolveVersion("node"))
+	})
+
+	t.Run("uses explicit fallback on resolution failure", func(t *testing.T) {
+		r, err := NewResolver(mise.TestInstallDir)
+		require.NoError(t, err)
+
+		node := r.Default("node", "18.20")
+		r.SetVersionAvailable(node, func(version string) bool {
+			return false
+		})
+
+		assert.Equal(t, "22", r.ResolveVersion("node", "22"))
+	})
+
+	t.Run("returns empty string for unknown package without fallback", func(t *testing.T) {
+		r, err := NewResolver(mise.TestInstallDir)
+		require.NoError(t, err)
+
+		assert.Equal(t, "", r.ResolveVersion("nonexistent"))
+		assert.Equal(t, "default", r.ResolveVersion("nonexistent", "default"))
+	})
+}

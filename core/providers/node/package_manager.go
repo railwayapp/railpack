@@ -191,7 +191,7 @@ func (p PackageManager) installDeps(ctx *generate.GenerateContext, install *gene
 			// package.json parsing may also override Railpack's requested engines or lockfile fallback via
 			// `devEngines.packageManager` or `packageManager` (including values with a hash suffix), so the
 			// resolved version is the authoritative version that will actually be installed.
-			if usesPnpmBinSubdir(resolvePnpmVersion(ctx)) {
+			if usesPnpmBinSubdir(ctx.Resolver.ResolveVersion("pnpm")) {
 				pnpmBinPath = PNPM_HOME + "/bin"
 			}
 
@@ -235,29 +235,6 @@ func usesPnpmBinSubdir(version string) bool {
 	return pnpmVersion.Compare(pnpmPathLayoutVersion) >= 0
 }
 
-// resolvePnpmVersion returns the mise-resolved pnpm version (e.g. "11.5.1").
-//
-// This exists only to normalize the Node ecosystem's x-range engines notation (e.g. "11.5.x") into a
-// concrete semver. We let mise do the resolution instead of reimplementing npm's range semantics ourselves.
-// Falls back to the requested version string if resolution fails; the real error is surfaced later when
-// the context resolves packages for the plan.
-//
-// Some build configuration depends on the exact pnpm version that exists, which is why this is critical.
-// TODO we should make this a generic function with a mise tool name param
-func resolvePnpmVersion(ctx *generate.GenerateContext) string {
-	if pkgs, err := ctx.Resolver.ResolvePackages(); err == nil {
-		if pnpm, ok := pkgs["pnpm"]; ok && pnpm.ResolvedVersion != nil {
-			return *pnpm.ResolvedVersion
-		}
-	}
-
-	if requested := ctx.Resolver.Get("pnpm"); requested != nil {
-		return requested.Version
-	}
-
-	return ""
-}
-
 func (p PackageManager) PruneDeps(ctx *generate.GenerateContext, prune *generate.CommandStepBuilder) {
 	prune.AddCache(p.GetInstallCache(ctx))
 
@@ -282,7 +259,7 @@ func (p PackageManager) PruneDeps(ctx *generate.GenerateContext, prune *generate
 }
 
 func (p PackageManager) prunePnpm(ctx *generate.GenerateContext, prune *generate.CommandStepBuilder) {
-	pnpmVersion, err := semver.NewVersion(resolvePnpmVersion(ctx))
+	pnpmVersion, err := semver.NewVersion(ctx.Resolver.ResolveVersion("pnpm"))
 
 	// pnpm 8.15.6 added the --ignore-scripts flag to the prune command
 	// https://github.com/pnpm/pnpm/releases/tag/v8.15.6
