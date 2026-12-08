@@ -235,9 +235,11 @@ func usesPnpmBinSubdir(version string) bool {
 	return pnpmVersion.Compare(pnpmPathLayoutVersion) >= 0
 }
 
+// MAINTENANCE keep this compatibility table aligned with engines.node in the latest node-gyp release, adding a new pinned major entry (and updating TestNodeGypPackageMatchesNodeCompatibility) when node-gyp@latest bumps its minimum Node version
+// https://github.com/nodejs/node-gyp/blob/main/package.json
+// https://registry.npmjs.org/node-gyp
 // Keep the latest node-gyp unpinned where supported; older Node releases need a compatible major.
 // Ranges follow engines.node in each node-gyp major's package.json, newest first.
-// https://github.com/nodejs/node-gyp/blob/main/package.json
 func nodeGypPackage(nodeVersion string) string {
 	version, err := semver.NewVersion(nodeVersion)
 	if err != nil {
