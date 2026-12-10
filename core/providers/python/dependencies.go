@@ -1,6 +1,7 @@
 package python
 
 import (
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -13,6 +14,9 @@ var (
 	pythonDependencyNameRegex = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*`)
 
 	pythonDependencyNameSeparatorRegex = regexp.MustCompile(`[-_.]+`)
+
+	// pip strips comments that start a line or follow whitespace, and leaves URL fragments such as #egg=
+	requirementCommentRegex = regexp.MustCompile(`(^|\s+)#.*$`)
 )
 
 type pyprojectManifest struct {
@@ -55,18 +59,95 @@ func (p *PythonProvider) usesProductionDep(ctx *generate.GenerateContext, reques
 }
 
 func requirementsUseDependency(ctx *generate.GenerateContext, requestedDependency string) bool {
-	contents, err := ctx.App.ReadFile("requirements.txt")
+	// pip install -r requirements.txt follows -r/--requirement. Other requirements
+	// files, including requirements-dev.txt, stay out of production detection
+	// unless the root file includes them.
+	seen := map[string]struct{}{}
+	return requirementsFileUsesDependency(ctx, "requirements.txt", requestedDependency, seen)
+}
+
+func requirementsFileUsesDependency(ctx *generate.GenerateContext, requirementsPath string, requestedDependency string, seen map[string]struct{}) bool {
+	requirementsPath = path.Clean(requirementsPath)
+	if _, alreadySeen := seen[requirementsPath]; alreadySeen {
+		return false
+	}
+	seen[requirementsPath] = struct{}{}
+
+	contents, err := ctx.App.ReadFile(requirementsPath)
 	if err != nil {
 		return false
 	}
 
-	for dependencyString := range strings.Lines(contents) {
-		if dependencyStringDeclaresPackageAndExtras(dependencyString, requestedDependency) {
+	for line := range strings.Lines(contents) {
+		if includePath := requirementIncludePath(line); includePath != "" {
+			resolved, ok := resolveRequirementsInclude(requirementsPath, includePath)
+			if ok && requirementsFileUsesDependency(ctx, resolved, requestedDependency, seen) {
+				return true
+			}
+			continue
+		}
+		stripped := strings.TrimSpace(requirementCommentRegex.ReplaceAllString(line, ""))
+		if dependencyStringDeclaresPackageAndExtras(stripped, requestedDependency) {
 			return true
 		}
 	}
 
 	return false
+}
+
+// returns the path from a -r/--requirement line. comments and constraints (-c) are not includes.
+func requirementIncludePath(line string) string {
+	line = strings.TrimSpace(requirementCommentRegex.ReplaceAllString(line, ""))
+	if line == "" {
+		return ""
+	}
+
+	// long option first: "--requirement" also has the "-r" prefix
+	if raw, ok := strings.CutPrefix(line, "--requirement"); ok {
+		if raw == "" || (raw[0] != '=' && raw[0] != ' ' && raw[0] != '\t') {
+			return ""
+		}
+		return firstRequirementField(strings.TrimSpace(strings.TrimPrefix(raw, "=")))
+	}
+
+	raw, ok := strings.CutPrefix(line, "-r")
+	if !ok {
+		return ""
+	}
+	return firstRequirementField(strings.TrimSpace(strings.TrimPrefix(raw, "=")))
+}
+
+func firstRequirementField(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	if raw[0] == '"' || raw[0] == '\'' {
+		quote := raw[0]
+		rest := raw[1:]
+		end := strings.IndexByte(rest, quote)
+		if end < 0 {
+			return ""
+		}
+		return rest[:end]
+	}
+	field, _, _ := strings.Cut(raw, " ")
+	field, _, _ = strings.Cut(field, "\t")
+	return field
+}
+
+// pip resolves -r paths relative to the file that contains them.
+func resolveRequirementsInclude(includingFile string, includePath string) (string, bool) {
+	includePath = strings.Trim(includePath, `"'`)
+	includePath = strings.ReplaceAll(includePath, "\\", "/")
+	if includePath == "" || path.IsAbs(includePath) || strings.Contains(includePath, "://") {
+		return "", false
+	}
+
+	resolved := path.Clean(path.Join(path.Dir(includingFile), includePath))
+	if resolved == "." || resolved == ".." || strings.HasPrefix(resolved, "../") {
+		return "", false
+	}
+	return resolved, true
 }
 
 // includes workspace package manifests so their production dependencies can enable runtime integrations
