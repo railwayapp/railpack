@@ -201,7 +201,8 @@ func TestMergeConfig(t *testing.T) {
 		"deploy": {
 			"aptPackages": ["curl"],
 			"startCommand": "node server.js",
-			"paths": ["/usr/local/bin", "/app/bin"]
+			"paths": ["/usr/local/bin", "/app/bin"],
+			"variables": {}
 		}
 	}`
 
@@ -254,7 +255,8 @@ func TestMergeConfig(t *testing.T) {
 		"deploy": {
 			"aptPackages": ["curl"],
 			"startCommand": "node server.js",
-			"paths": ["/usr/local/bin", "/app/bin"]
+			"paths": ["/usr/local/bin", "/app/bin"],
+			"variables": {}
 		}
 	}`
 
@@ -288,7 +290,8 @@ func TestMergeConfigStart(t *testing.T) {
 			"node": "23"
 		},
 		"deploy": {
-			"startCommand": "python app.py"
+			"startCommand": "python app.py",
+			"variables": {}
 		},
 		"steps": {},
 		"caches": {}
@@ -311,6 +314,10 @@ func TestGetJsonSchema(t *testing.T) {
 	require.NotEmpty(t, schema)
 
 	require.NotContains(t, schema.Required, "provider")
+	require.NotContains(t, schema.Required, "variables")
+	variablesSchema, ok := schema.Properties.Get("variables")
+	require.True(t, ok)
+	require.Equal(t, "object", variablesSchema.Type)
 	providerSchema, ok := schema.Properties.Get("provider")
 	require.True(t, ok)
 	require.ElementsMatch(t, []any{
@@ -365,7 +372,7 @@ func TestMergeConfigExcludeInclude(t *testing.T) {
 		"steps": {},
 		"packages": {},
 		"caches": {},
-		"deploy": {}
+		"deploy": {"variables": {}}
 	}`
 
 	var config1, config2, expected Config

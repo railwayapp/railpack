@@ -1,6 +1,8 @@
 package generate
 
 import (
+	"maps"
+
 	"github.com/railwayapp/railpack/core/plan"
 )
 
@@ -61,6 +63,7 @@ func (b *DeployBuilder) AddAptPackages(packages []string) {
 	b.AptPackages = append(b.AptPackages, packages...)
 }
 
+// consumes the builder, transferring its state into the generated plan
 func (b *DeployBuilder) Build(p *plan.BuildPlan, options *BuildStepOptions) {
 	baseLayer := b.Base
 
@@ -72,6 +75,10 @@ func (b *DeployBuilder) Build(p *plan.BuildPlan, options *BuildStepOptions) {
 		})
 		runtimeAptStep.Caches = options.Caches.GetAptCaches()
 		runtimeAptStep.Secrets = []string{}
+
+		// global variables also override ENV inherited from the runtime image during package installation
+		maps.Copy(runtimeAptStep.Variables, options.GlobalVariables)
+
 		p.Steps = append(p.Steps, *runtimeAptStep)
 		baseLayer = plan.NewStepLayer(runtimeAptStep.Name)
 	}
@@ -82,4 +89,7 @@ func (b *DeployBuilder) Build(p *plan.BuildPlan, options *BuildStepOptions) {
 	p.Deploy.StartCmd = b.StartCmd
 	p.Deploy.Variables = b.Variables
 	p.Deploy.Paths = b.Paths
+
+	// apply CLI and root config variables over provider variables before applying deploy variables
+	maps.Copy(p.Deploy.Variables, options.GlobalVariables)
 }

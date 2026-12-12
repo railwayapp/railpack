@@ -11,6 +11,27 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestGenerateConfigFromOptionsKeepsVariablesIndependent(t *testing.T) {
+	options := &GenerateBuildPlanOptions{
+		Variables: map[string]string{"MODE": "production", "EMPTY": ""},
+	}
+	generatedConfig := GenerateConfigFromOptions(options)
+	require.Equal(t, options.Variables, generatedConfig.Variables)
+
+	// edits to generated configuration must not alter the caller's reusable options
+	generatedConfig.Variables["MODE"] = "development"
+	generatedConfig.Variables["CONFIG_ONLY"] = "configured"
+	require.Equal(t, map[string]string{"MODE": "production", "EMPTY": ""}, options.Variables)
+
+	options.Variables["EMPTY"] = "updated"
+	options.Variables["OPTION_ONLY"] = "supplied"
+	require.Equal(t, map[string]string{
+		"MODE":        "development",
+		"EMPTY":       "",
+		"CONFIG_ONLY": "configured",
+	}, generatedConfig.Variables)
+}
+
 func TestGenerateConfigFromEnvironment(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -24,7 +45,7 @@ func TestGenerateConfigFromEnvironment(t *testing.T) {
 				"steps": {},
 				"packages": {},
 				"caches": {},
-				"deploy": {}
+				"deploy": {"variables": {}}
 			}`,
 		},
 
@@ -69,7 +90,8 @@ func TestGenerateConfigFromEnvironment(t *testing.T) {
 				"caches": {},
 				"deploy": {
 					"startCommand": "npm start",
-					"aptPackages": ["libssl-dev"]
+					"aptPackages": ["libssl-dev"],
+					"variables": {}
 				},
 				"secrets": ["RAILPACK_BUILD_APT_PACKAGES", "RAILPACK_BUILD_CMD", "RAILPACK_DEPLOY_APT_PACKAGES",
 					"RAILPACK_INSTALL_CMD", "RAILPACK_PACKAGES", "RAILPACK_START_CMD"]
@@ -88,7 +110,7 @@ func TestGenerateConfigFromEnvironment(t *testing.T) {
 					"pipx:httpie": "3.2.4"
 				},
 				"caches": {},
-				"deploy": {},
+				"deploy": {"variables": {}},
 				"secrets": ["RAILPACK_PACKAGES"]
 			}`,
 		},

@@ -20,6 +20,7 @@ import (
 type BuildStepOptions struct {
 	ResolvedPackages map[string]*resolver.ResolvedPackage
 	Caches           *CacheContext
+	GlobalVariables  map[string]string
 }
 
 type StepBuilder interface {
@@ -38,7 +39,8 @@ type GenerateContext struct {
 	Steps     []StepBuilder
 	Deploy    *DeployBuilder
 
-	Caches *CacheContext
+	Caches          *CacheContext
+	GlobalVariables map[string]string
 
 	SubContexts []string
 
@@ -96,11 +98,15 @@ func NewGenerateContext(app *a.App, env *a.Environment, config *config.Config, l
 		Steps:           make([]StepBuilder, 0),
 		Deploy:          NewDeployBuilder(),
 		Caches:          NewCacheContext(),
+		GlobalVariables: make(map[string]string),
 		Metadata:        NewMetadata(),
 		Resolver:        resolver,
 		Logger:          logger,
 		dockerignoreCtx: dockerignoreCtx,
 	}
+
+	// global variables combine root defaults and CLI --env values
+	maps.Copy(ctx.GlobalVariables, config.Variables)
 
 	// Path discovery must not return files that BuildKit will never load.
 	if err := app.SetExcludePatterns(ctx.ExcludePatterns()); err != nil {
@@ -158,7 +164,7 @@ func (c *GenerateContext) ResolvePackages() (map[string]*resolver.ResolvedPackag
 	return c.Resolver.ResolvePackages()
 }
 
-// Generate a build plan from the context
+// generates a build plan, consuming the context and its builders
 func (c *GenerateContext) Generate() (*plan.BuildPlan, map[string]*resolver.ResolvedPackage, error) {
 	c.applyConfig()
 
@@ -178,6 +184,7 @@ func (c *GenerateContext) Generate() (*plan.BuildPlan, map[string]*resolver.Reso
 	buildStepOptions := &BuildStepOptions{
 		ResolvedPackages: resolvedPackages,
 		Caches:           c.Caches,
+		GlobalVariables:  c.GlobalVariables,
 	}
 
 	for _, stepBuilder := range c.Steps {
@@ -191,8 +198,20 @@ func (c *GenerateContext) Generate() (*plan.BuildPlan, map[string]*resolver.Reso
 	buildPlan.Caches = c.Caches.Caches
 	c.Deploy.Build(buildPlan, buildStepOptions)
 
+	for i := range buildPlan.Steps {
+		step := &buildPlan.Steps[i]
+		if configuredStep := c.Config.Steps[step.Name]; configuredStep != nil {
+			// copy step variables last so they override provider/root/CLI values without dropping other generated variables
+			maps.Copy(step.Variables, configuredStep.Variables)
+		}
+	}
+	if c.Config.Deploy != nil {
+		// apply the same precedence to explicit deploy variables after the runtime defaults and globals are built
+		maps.Copy(buildPlan.Deploy.Variables, c.Config.Deploy.Variables)
+	}
+
 	buildPlan.Normalize()
-	buildPlan.Secrets, buildPlan.Steps = resolveSecrets(c.Config, buildPlan.Steps)
+	buildPlan.Secrets, buildPlan.Steps = resolvePlanSecrets(c.Config.Secrets, buildPlan.Steps)
 
 	return buildPlan, resolvedPackages, nil
 }
@@ -267,7 +286,6 @@ func (c *GenerateContext) applyConfig() {
 		c.applyDeployAptPackages()
 		c.Deploy.DeployInputs = plan.Spread(c.Config.Deploy.Inputs, c.Deploy.DeployInputs)
 		c.Deploy.Paths = plan.SpreadStrings(c.Config.Deploy.Paths, c.Deploy.Paths)
-		maps.Copy(c.Deploy.Variables, c.Config.Deploy.Variables)
 	}
 
 	// A spread retains generated deploy composition; any explicit list without one takes full control.
@@ -299,7 +317,6 @@ func (c *GenerateContext) applyConfig() {
 		commandStepBuilder.Commands = plan.Spread(configStep.Commands, commandStepBuilder.Commands)
 		commandStepBuilder.Secrets = plan.SpreadStrings(configStep.Secrets, commandStepBuilder.Secrets)
 		commandStepBuilder.Caches = plan.SpreadStrings(configStep.Caches, commandStepBuilder.Caches)
-		commandStepBuilder.AddEnvVars(configStep.Variables)
 		maps.Copy(commandStepBuilder.Assets, configStep.Assets)
 
 		// Convert the deploy outputs into layers that will be added to the deploy.
