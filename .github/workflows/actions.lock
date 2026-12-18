@@ -84,7 +84,7 @@ dependencies:
         repo_id: 288485773
     'docker/setup-docker-action@v5':
         ref: 'v5'
-        commit: 'sha1-3f1ab1ab0e29231562e4db4ca600c1a49653bac6'
+        commit: 'sha1-73d4724fbf5a35e09681793722cf06186c27f833'
         owner_id: 5429470
         repo_id: 398780917
     'docker/setup-qemu-action@v4':
@@ -99,6 +99,6 @@ dependencies:
         repo_id: 209873006
     'jdx/mise-action@v5':
         ref: 'v5'
-        commit: 'sha1-7e2b3c3d1450331892809a84e22e30e3f52c1e92'
+        commit: 'sha1-409a78585f16b1cb5a75497118d8054c35839b01'
         owner_id: 216188
         repo_id: 738284564
