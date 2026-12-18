@@ -7,6 +7,57 @@ tableOfContents:
   maxHeadingLevel: 2
 ---
 
+## v0.46.1
+December 9, 2026 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.46.1)
+
+### Providers
+
+#### Fixed
+
+* **Node:** pnpm installs now select a [compatible node-gyp version](https://railpack.com/config/resolving-errors#nodejs) based on the resolved Node.js version, so native dependencies compile correctly on older Node releases. by @iloveitaly in [#810](https://github.com/railwayapp/railpack/pull/810)
+* **Go:** projects with a library package at the root now build the executable under `cmd/` instead of trying to build the non-executable root package, following the documented [main package resolution order](https://railpack.com/languages/golang). by @RaphaelFakhri in [#767](https://github.com/railwayapp/railpack/pull/767)
+
+### CLI
+
+#### Fixed
+
+* **Build cache:** builds using two or more secrets now hash secrets in a stable order, fixing spurious cache misses between identical runs. by @shubhamkapoor01 in [#815](https://github.com/railwayapp/railpack/pull/815)
+* **Secrets:** secrets matched by prefix (e.g. `NPM_`, `PIP_`) now keep a stable sorted order, keeping generated build plans deterministic across runs. by @shubhamkapoor01 in [#816](https://github.com/railwayapp/railpack/pull/816)
+
+**Full Changelog**: [v0.46.0...v0.46.1](https://github.com/railwayapp/railpack/compare/v0.46.0...v0.46.1)
+
+## v0.46.0
+December 7, 2026 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.46.0)
+
+### Breaking Changes
+
+* **FastAPI server detection:** FastAPI server detection now ignores comments and development-only dependencies, so projects relying on those must list `uvicorn` or `fastapi[standard]` in production dependencies. ([#835]([#835](https://github.com/railwayapp/railpack/pull/835)#user-content-breaking-changes))
+
+### Providers
+
+#### New
+
+* **Python:** [FastAPI](https://railpack.com/languages/python#fastapi) apps using `fastapi[standard]` now get a uvicorn start command without declaring `uvicorn` separately, including combined extras and Poetry/Pipenv `extras` tables. Declare `fastapi[standard]` in production dependencies, for example `dependencies = ["fastapi[standard]"]` in `pyproject.toml`, to start with `uvicorn <module>:app`. by @iloveitaly in [#835](https://github.com/railwayapp/railpack/pull/835)
+* **Python:** builds now suggest an explicit interpreter when `requires-python` is present without a pinned version, linking to [version-mismatch troubleshooting](https://railpack.com/config/resolving-errors#python-version-mismatch). Add a `.python-version` file containing `3.12` or set `RAILPACK_PYTHON_VERSION=3.12` to satisfy ranges like `>=3.11,<3.13`. by @iloveitaly in [#835](https://github.com/railwayapp/railpack/pull/835)
+
+#### Fixed
+
+* **Python:** [FastAPI, FastHTML, and Flask start commands](https://railpack.com/languages/python) now use the detected entry file instead of hardcoding `main:app`, so `server.py` starts as `server:app`. by @iloveitaly in [#835](https://github.com/railwayapp/railpack/pull/835)
+* **Node:** builds on older Node versions now install a compatible `corepack@0.x` release instead of `corepack@latest`, fixing install failures when the latest Corepack requires a newer Node. by @iloveitaly in [#873](https://github.com/railwayapp/railpack/pull/873)
+
+### Mise Upgrades
+
+Updated mise from v2026.11.12 to [v2026.12.3](https://github.com/jdx/mise/releases/tag/v2026.12.3).
+
+* **ubi backend removed:** `mise.toml` entries using `ubi:` tools now fail to install, so switch them to `github:` (or `gitlab:`) and regenerate lockfiles. ([v2026.11.15](https://github.com/jdx/mise/releases/tag/v2026.11.15))
+* **Fail-closed install verification:** `github:`/`gitlab:`/`forgejo:` tools without a readable checksum, unverifiable Node `SHASUMS256.txt` signatures, and unreadable aqua checksums now fail instead of installing silently. ([v2026.11.15](https://github.com/jdx/mise/releases/tag/v2026.11.15))
+* **Removed deprecated config forms:** old `[env]` spellings (`mise.file`, `value`/`values`) and `shorthands_file` no longer parse, so use `_.file` with `path` and `[plugins]`. ([v2026.12.0](https://github.com/jdx/mise/releases/tag/v2026.12.0))
+* **GitHub download retries:** tool downloads retry GitHub CDN `618` errors instead of failing with a checksum mismatch or installing an error page. ([v2026.12.0](https://github.com/jdx/mise/releases/tag/v2026.12.0))
+
+**Full Changelog**: [v0.45.0...v0.46.0](https://github.com/railwayapp/railpack/compare/v0.45.0...v0.46.0)
+
+*Internal maintenance for Go and Bun dependencies, lockfiles, snapshots, and resolver refactoring by @iloveitaly.*
+
 ## v0.45.0
 December 2, 2026 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.45.0)
 
