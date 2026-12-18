@@ -16,11 +16,12 @@ jobs:
   update-mise:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
 
       # We manually configure the git user here to support the mise-upgrade script
       # which handles the commit and PR creation. This keeps the script as the
