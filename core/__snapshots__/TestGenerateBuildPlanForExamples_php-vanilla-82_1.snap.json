@@ -33,7 +33,7 @@
    ],
    "inputs": [
     {
-     "image": "dunglas/frankenphp:php8.2.36-trixie"
+     "image": "dunglas/frankenphp:php8.2.37-trixie"
     }
    ],
    "name": "packages:image"
