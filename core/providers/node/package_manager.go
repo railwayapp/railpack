@@ -398,16 +398,14 @@ func (p PackageManager) GetPackageManagerPackages(ctx *generate.GenerateContext,
 		// MAINTENANCE add additional lockfile versions => pnpm version mappings
 		lockfile, err := ctx.App.ReadFile("pnpm-lock.yaml")
 		if err == nil {
-			switch {
-			case strings.HasPrefix(lockfile, "lockfileVersion: 5.3"):
+			switch pnpmLockfileVersion(lockfile) {
+			case "5.3":
 				packages.Version(pnpm, "6", "pnpm-lock.yaml")
-			case strings.HasPrefix(lockfile, "lockfileVersion: 5.4"):
+			case "5.4":
 				packages.Version(pnpm, "7", "pnpm-lock.yaml")
-			case strings.HasPrefix(lockfile, "lockfileVersion: '6.0'") || strings.HasPrefix(lockfile, "lockfileVersion: 6.0"):
+			case "6.0", "6.1":
 				packages.Version(pnpm, "8", "pnpm-lock.yaml")
-			case strings.HasPrefix(lockfile, "lockfileVersion: '6.1'"):
-				packages.Version(pnpm, "8", "pnpm-lock.yaml")
-			case strings.HasPrefix(lockfile, "lockfileVersion: '9.0'") || strings.HasPrefix(lockfile, "lockfileVersion: 9.0"):
+			case "9.0":
 				// pnpm 9 introduced lockfileVersion 9.0.
 				// pnpm 10, 11, and 12 still write 9.0, so this stays on the oldest release that can read it.
 				packages.Version(pnpm, "9", "pnpm-lock.yaml")
@@ -465,6 +463,23 @@ func (p PackageManager) GetPackageManagerPackages(ctx *generate.GenerateContext,
 			packages.Version(bun, pmVersion, "package.json > packageManager")
 		}
 	}
+}
+
+// returns the unquoted value of the first top-level lockfileVersion key, or "" if there is none
+func pnpmLockfileVersion(lockfile string) string {
+	// pnpm can write a `---` boot document before the project document, so lockfileVersion is not always the first line
+	// both documents declare the same lockfileVersion, so the first match is enough
+	// https://github.com/pnpm/pnpm/blob/main/pnpm/docs/lockfile.md
+	for line := range strings.Lines(lockfile) {
+		version, ok := strings.CutPrefix(line, "lockfileVersion:")
+		if !ok {
+			continue
+		}
+
+		return strings.Trim(strings.TrimSpace(version), `'"`)
+	}
+
+	return ""
 }
 
 // usesLocalFile returns true if the package.json has a local dependency (e.g. file:./path/to/package)
