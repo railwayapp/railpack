@@ -7,6 +7,22 @@ tableOfContents:
   maxHeadingLevel: 2
 ---
 
+## v0.46.2
+December 22, 2026 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.46.2)
+
+### Mise Upgrades
+
+Updated mise from v2026.12.3 to [v2026.12.12](https://github.com/jdx/mise/releases/tag/v2026.12.12).
+
+* **Node.js release-age dating:** `minimum_release_age` now uses when a Node.js release was actually published via `SHASUMS256.txt` instead of its earlier `index.json` build date, so newly published patch and security releases stay held back for the full cooldown window. ([v2026.12.7](https://github.com/jdx/mise/releases/tag/v2026.12.7))
+* **Locked Python builds:** checksum-only Python entries in `mise.lock` now resolve the exact pinned `python-build-standalone` build in safe mode even after upstream rebuilds, preventing checksum-mismatch failures. ([v2026.12.8](https://github.com/jdx/mise/releases/tag/v2026.12.8))
+* **bun `npm:` install scripts:** when `npm.package_manager = "bun"` is used without `allow_builds`, dependency install scripts (including packages previously on bun's default trusted list such as `sharp` and `argon2`) no longer run unless explicitly enabled via `allow_builds`. ([v2026.12.11](https://github.com/jdx/mise/releases/tag/v2026.12.11))
+* **Java 8 version resolution:** major-version queries such as `java@temurin-8` and `java@liberica-8` now resolve to Java 8 `8u` releases. ([v2026.12.11](https://github.com/jdx/mise/releases/tag/v2026.12.11))
+
+**Full Changelog**: [v0.46.1...v0.46.2](https://github.com/railwayapp/railpack/compare/v0.46.1...v0.46.2)
+
+*Internal updates to test snapshots, dependencies, lockfiles, and maintenance comments by @championswimmer and @iloveitaly.*
+
 ## v0.46.1
 December 9, 2026 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.46.1)
 
@@ -933,38 +949,6 @@ https://railpack.com/languages/dotnet). by @iloveitaly in [#401](https://github.
 [#410](https://github.com/railwayapp/railpack/pull/410)
 
 **Full Changelog**: [v0.15.3...v0.15.4](https://github.com/railwayapp/railpack/compare/v0.15.3...v0.15.4)
-
-## v0.15.4
-December 20, 2025 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.15.4)
-
-### Providers
-
-#### Fixed
-
-* **Dotnet:** set aspnet content root to properly find configuration files by @iloveitaly and @Mohs9n in [#396](https://github.com/railwayapp/railpack/pull/396)
-* **Erlang:** There is an underlying bug in mise that causes the version selection to break. This has been fixed within Railpack and an upstream change has been submitted to mise.
-
-**Full Changelog**: [v0.15.2...v0.15.3](https://github.com/railwayapp/railpack/compare/v0.15.2...v0.15.3)
-
-## v0.15.3
-December 19, 2025 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.15.3)
-
-### What's Changed
-* sync mise version between Go code and Dockerfile by @coffee-cup in [#394](https://github.com/railwayapp/railpack/pull/394)
-
-**Full Changelog**: [v0.15.2...v0.15.3](https://github.com/railwayapp/railpack/compare/v0.15.2...v0.15.3)
-
-## v0.15.2
-December 19, 2025 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.15.2)
-
-### What's Changed
-* update mise veresions by @coffee-cup in [#389](https://github.com/railwayapp/railpack/pull/389)
-* build mise image faster by @coffee-cup in [#390](https://github.com/railwayapp/railpack/pull/390)
-* release build mise for now by @coffee-cup in [#391](https://github.com/railwayapp/railpack/pull/391)
-* install mise from script by @coffee-cup in [#392](https://github.com/railwayapp/railpack/pull/392)
-* fix builder mise location by @coffee-cup in [#393](https://github.com/railwayapp/railpack/pull/393)
-
-**Full Changelog**: [v0.15.1...v0.15.2](https://github.com/railwayapp/railpack/compare/v0.15.1...v0.15.2)
 
 ## Older releases
 
