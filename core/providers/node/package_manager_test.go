@@ -262,3 +262,48 @@ func TestYarnBerryNodeModulesFollowsNodeLinker(t *testing.T) {
 		})
 	}
 }
+
+func TestLocalOptionalDependencyInstallInputs(t *testing.T) {
+	const archive = `{"name":"child","optionalDependencies":{"addon":"file:vendor/addon.tgz"}}`
+	for _, tt := range []struct {
+		name, root, child string
+		local, wildcard   bool
+	}{
+		{name: "vendored archive", root: archive, local: true},
+		{name: "workspace archive", root: `{"workspaces":["packages/*"]}`, child: archive, local: true},
+		{name: "registry only", root: `{"optionalDependencies":{"addon":"^1.0.0"}}`},
+		{name: "install hook", root: `{"scripts":{"postinstall":"node setup.js"}}`, local: true, wildcard: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "package.json"), []byte(tt.root), 0o644))
+			if tt.child != "" {
+				sub := filepath.Join(dir, "packages", "child")
+				require.NoError(t, os.MkdirAll(sub, 0o755))
+				require.NoError(t, os.WriteFile(filepath.Join(sub, "package.json"), []byte(tt.child), 0o644))
+			}
+			ctx := testingUtils.CreateGenerateContext(t, dir)
+			ctx.Env.Variables["CI"] = "true"
+			ctx.Env.Variables["NPM_TOKEN"] = "fixture"
+			provider := NodeProvider{}
+			require.NoError(t, provider.Initialize(ctx))
+			install := ctx.NewCommandStep("install")
+
+			provider.InstallNodeDeps(ctx, install)
+
+			// npm may skip missing optional archives even when the install succeeds.
+			if tt.local {
+				require.Contains(t, install.Inputs, plan.NewLocalLayer())
+			} else {
+				require.NotContains(t, install.Inputs, plan.NewLocalLayer())
+				require.Contains(t, install.Commands, plan.NewCopyCommand("package.json", "package.json"))
+			}
+			// A local archive alone should not invalidate the cache on every secret change.
+			if tt.wildcard {
+				require.Contains(t, install.Secrets, "*")
+			} else {
+				require.ElementsMatch(t, []string{"NPM_TOKEN", "CI"}, install.Secrets)
+			}
+		})
+	}
+}
