@@ -420,7 +420,6 @@ func (p PackageManager) GetPackageManagerPackages(ctx *generate.GenerateContext,
 		if packageJson != nil && packageJson.Engines != nil && packageJson.Engines["pnpm"] != "" {
 			packages.Version(pnpm, packageJson.Engines["pnpm"], "package.json > engines > pnpm")
 		}
-
 	}
 
 	// Yarn
@@ -448,6 +447,9 @@ func (p PackageManager) GetPackageManagerPackages(ctx *generate.GenerateContext,
 
 			// skip installing via Mise and install with corepack instead
 			// https://github.com/railwayapp/railpack/issues/201
+			// this must run even under custom config: the resolver blocks the version
+			// write above, and skipping here keeps mise from installing a second yarn
+			// alongside the one corepack activates from packageManager
 			packages.SkipMiseInstall(yarn)
 		}
 	}
