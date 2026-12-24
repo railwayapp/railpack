@@ -46,4 +46,15 @@
 
 	# match against direct against HTML file matches, folder-level index.html, and optionally fallback to root index.html
 	try_files {path} {path}.html {path}/index.html{{if .IndexFallback}} /index.html{{end}}
+{{- if not .IndexFallback}}
+
+	# serve the site's 404.html, when it has one, for paths that match no
+	# file, and only ever as a 404
+	@notFoundPage path /404 /404.html
+	error @notFoundPage 404
+	handle_errors 404 {
+		rewrite * /404.html
+		file_server
+	}
+{{- end}}
 }
