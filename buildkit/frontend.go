@@ -12,7 +12,9 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/log"
+	"github.com/containerd/platforms"
 	"github.com/moby/buildkit/client/llb"
+	"github.com/moby/buildkit/client/llb/sourceresolver"
 	"github.com/moby/buildkit/exporter/containerimage/exptypes"
 	"github.com/moby/buildkit/frontend/gateway/client"
 	gw "github.com/moby/buildkit/frontend/gateway/grpcclient"
@@ -38,7 +40,18 @@ const (
 	// buildctl --import-cache is serialized into this frontend opt by the BuildKit client
 	// `docker buildx` uses a different arg name, but the buildkit frontend normalizes the opt name the frontend receives
 	keyCacheImports = "cache-imports"
+
+	// baseImageMetaKey carries JSON-encoded baseImageMeta for the resolved
+	// deploy base image.
+	baseImageMetaKey = "frontend.railway.base-image"
 )
+
+type baseImageMeta struct {
+	Ref        string `json:"ref"`
+	Digest     string `json:"digest,omitempty"`
+	Platform   string `json:"platform,omitempty"`
+	LayerCount int    `json:"layer_count"`
+}
 
 func StartFrontend() {
 	log.Info("starting frontend")
@@ -76,6 +89,8 @@ func Build(ctx context.Context, c client.Client) (*client.Result, error) {
 	if err != nil {
 		return nil, fmt.Errorf("error marshalling plan: %w", err)
 	}
+
+	baseMeta := resolveDeployBaseImage(ctx, c, plan, buildPlatform, opts["image-resolve-mode"])
 
 	llbState, image, err := ConvertPlanToLLB(plan, ConvertPlanOptions{
 		BuildPlatform: buildPlatform,
@@ -117,8 +132,76 @@ func Build(ctx context.Context, c client.Client) (*client.Result, error) {
 	}
 
 	res.AddMeta(exptypes.ExporterImageConfigKey, imageBytes)
+	if baseMeta != nil {
+		if dt, err := json.Marshal(baseMeta); err == nil {
+			res.AddMeta(baseImageMetaKey, dt)
+		}
+	}
 
 	return res, nil
+}
+
+// resolveDeployBaseImage resolves the deploy base image (when it is a tag-bearing
+// image reference), pins plan.Deploy.Base.Image to the resolved digest so the
+// built image uses the exact layers counted here, and returns metadata to emit on
+// the solve result. Any skip condition or resolution error leaves the plan
+// untouched so build behavior is unchanged.
+func resolveDeployBaseImage(ctx context.Context, c client.Client, p *plan.BuildPlan, platform specs.Platform, resolveMode string) *baseImageMeta {
+	if p == nil {
+		return nil
+	}
+	rawRef := strings.TrimSpace(p.Deploy.Base.Image)
+	if rawRef == "" || strings.EqualFold(rawRef, "scratch") || strings.Contains(rawRef, "@") {
+		return nil
+	}
+
+	mutRef, dgst, dt, err := c.ResolveImageConfig(ctx, rawRef, sourceresolver.Opt{
+		LogName: fmt.Sprintf("[internal] load metadata for %s", rawRef),
+		ImageOpt: &sourceresolver.ResolveImageOpt{
+			Platform:    &platform,
+			ResolveMode: resolveMode,
+		},
+	})
+	if err != nil {
+		log.Warn("failed to resolve deploy base image metadata", "image", rawRef, "err", err)
+		return nil
+	}
+	if dgst == "" {
+		return nil
+	}
+
+	var img specs.Image
+	if err := json.Unmarshal(dt, &img); err != nil {
+		log.Warn("failed to parse deploy base image config", "image", rawRef, "err", err)
+		return nil
+	}
+	if len(img.RootFS.DiffIDs) == 0 {
+		return nil
+	}
+
+	targetRef := strings.TrimSpace(mutRef)
+	if targetRef == "" {
+		targetRef = rawRef
+	}
+	p.Deploy.Base.Image = pinImageDigest(targetRef, dgst.String())
+
+	return &baseImageMeta{
+		Ref:        rawRef,
+		Digest:     dgst.String(),
+		Platform:   platforms.FormatAll(platforms.Normalize(platform)),
+		LayerCount: len(img.RootFS.DiffIDs),
+	}
+}
+
+func pinImageDigest(ref, dgst string) string {
+	repo, _, _ := strings.Cut(ref, "@")
+	if i := strings.LastIndex(repo, ":"); i > strings.LastIndex(repo, "/") {
+		repo = repo[:i]
+	}
+	if repo == "" {
+		return ref
+	}
+	return repo + "@" + dgst
 }
 
 func readRailpackPlan(ctx context.Context, c client.Client) (*plan.BuildPlan, error) {
