@@ -88,7 +88,7 @@ var BuildCommand = &cli.Command{
 		}
 
 		if cmd.Bool("show-plan") && !cmd.Bool("dump-llb") {
-			// Include $schema in the generated plan JSON for editor support
+			// include $schema in the generated plan JSON for editor support
 			planMap, err := addSchemaToPlanMap(buildResult.Plan)
 			if err != nil {
 				return cli.Exit(err, ExitCodeFailure)
@@ -138,7 +138,7 @@ var BuildCommand = &cli.Command{
 func validateSecrets(plan *plan.BuildPlan, env *app.Environment) error {
 	for _, secret := range plan.Secrets {
 		if _, ok := env.Variables[secret]; !ok {
-			return fmt.Errorf("missing environment variable: %s. Please set using --env %s=%s", secret, secret, "...")
+			return fmt.Errorf("missing environment variable: %s. Set using --secret %s=%s", secret, secret, "...")
 		}
 	}
 	return nil
