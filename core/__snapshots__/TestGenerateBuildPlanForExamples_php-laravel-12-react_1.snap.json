@@ -91,7 +91,7 @@
    ],
    "inputs": [
     {
-     "image": "ghcr.io/railwayapp/railpack-builder:mise-2026.12.3"
+     "image": "ghcr.io/railwayapp/railpack-builder:mise-2026.12.15"
     }
    ],
    "name": "packages:mise",
@@ -112,7 +112,7 @@
    ],
    "inputs": [
     {
-     "image": "dunglas/frankenphp:php8.2.36-trixie"
+     "image": "dunglas/frankenphp:php8.2.37-trixie"
     }
    ],
    "name": "packages:image"
