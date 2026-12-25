@@ -1,0 +1,13 @@
+[
+  {
+    // server.py plus fastapi[standard], with no direct uvicorn dependency.
+    // examples/python-fastapi covers main.py plus an explicit uvicorn dependency.
+    // Importing the app alone exits without serving; this check requires an actual server.
+    "httpCheck": {
+      "path": "/",
+      "expected": 200,
+      "internalPort": 8000,
+      "expectedOutput": "Welcome to FastAPI"
+    }
+  }
+]

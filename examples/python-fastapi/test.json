@@ -1,6 +1,7 @@
 [
   {
-    // importing the app alone exits without serving; this check requires an actual server
+    // Importing the app alone exits without serving; this check requires an actual server.
+    // examples/python-fastapi-standard covers server.py plus fastapi[standard].
     "httpCheck": {
       "path": "/",
       "expected": 200,

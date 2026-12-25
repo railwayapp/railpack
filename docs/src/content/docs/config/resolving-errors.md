@@ -7,22 +7,32 @@ description: Solutions to common build and deployment errors
 
 ### Python version mismatch
 
-If the installed Python version does not satisfy `requires-python` in
-`pyproject.toml`, a uv build can fail during `uv sync` with:
+`requires-python` in `pyproject.toml` describes the interpreters a project
+supports. When `RAILPACK_PYTHON_VERSION`, `.python-version`, `runtime.txt`, and
+`Pipfile` are all unset, Railpack compares that specifier with the default
+interpreter.
+
+Specifiers written with `>=`, `>`, `<`, `!=`, and `<=` with a patch version
+select the newest supported Python 3 minor that satisfies them when the
+default is outside the range. `>=3.11,<3.13` selects 3.12. A lower bound the
+default already satisfies, such as `>=3.9`, keeps the default.
+
+Compatible releases (`~=3.12.0`), prefix matches (`==3.12.*`), and a patchless
+upper bound such as `<=3.12` stay on the default interpreter. The build then
+suggests setting a version yourself. The same suggestion appears when no
+supported minor satisfies the range.
+
+Builds set `UV_PYTHON_DOWNLOADS=never`, so uv will not download a replacement
+if the selected interpreter misses `requires-python`:
 
 ```text
-error: No interpreter found for Python >=3.11, <3.13 in managed installations or search path
+error: No interpreter found for Python ~=3.12.0 in managed installations or search path
 
-hint: A managed Python download is available for Python >=3.11, <3.13, but Python downloads are set to 'never'
+hint: A managed Python download is available for Python ~=3.12.0, but Python downloads are set to 'never'
 ```
 
-`requires-python` declares the versions your project supports. It does not
-select the interpreter installed during the build. Without an explicit version,
-the default Python version is used, which may fall outside that range.
-Builds set `UV_PYTHON_DOWNLOADS=never`, so uv cannot download a replacement.
-
 Choose a version that satisfies the constraint and add a `.python-version`
-file at your application's root. For `>=3.11,<3.13`, use Python 3.12:
+file at your application's root. For `~=3.12.0`, use Python 3.12:
 
 ```text title=".python-version"
 3.12

@@ -28,6 +28,8 @@ The Python version is determined in the following order:
   `.tool-versions`, `mise.toml`)
 - Read from the `runtime.txt` file
 - Read from the `Pipfile` if present
+- If no version was selected above and `requires-python` excludes the default
+  interpreter, the newest supported Python 3 minor that satisfies the specifier
 - Defaults to `3.13.2`
 
 ## Precompiled vs. Compiled Python
@@ -155,13 +157,13 @@ detected:
 ### FastAPI
 
 Railpack detects FastAPI projects when `fastapi` is listed as a dependency.
-When `uvicorn` is declared directly or `standard` is included in FastAPI's
-requested extras:
+When `uvicorn` is declared directly, or FastAPI is requested with the
+`standard`, `standard-no-fastapi-cloud-cli`, or `all` extra:
 
 - Starts with `uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}`
 
-`standard` can appear anywhere in an extras list. Poetry and Pipenv declarations
-using `extras = [...]` are also supported.
+Those extras install `uvicorn`. Each extra can appear anywhere in an extras
+list. Poetry and Pipenv declarations using `extras = [...]` are also supported.
 
 ### Django
 
