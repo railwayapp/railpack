@@ -7,7 +7,7 @@
  },
  "deploy": {
   "base": {
-   "image": "ghcr.io/railwayapp/railpack-runtime:mise-2026.12.15"
+   "image": "ghcr.io/railwayapp/railpack-runtime:mise-2026.12.19"
   },
   "inputs": [
    {
@@ -72,7 +72,7 @@
    ],
    "inputs": [
     {
-     "image": "ghcr.io/railwayapp/railpack-builder:mise-2026.12.15"
+     "image": "ghcr.io/railwayapp/railpack-builder:mise-2026.12.19"
     }
    ],
    "name": "packages:mise",
