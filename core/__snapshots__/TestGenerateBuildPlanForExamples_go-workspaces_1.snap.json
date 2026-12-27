@@ -7,7 +7,7 @@
  },
  "deploy": {
   "base": {
-   "image": "ghcr.io/railwayapp/railpack-runtime:mise-2026.10.15"
+   "image": "ghcr.io/railwayapp/railpack-runtime:mise-2026.12.15"
   },
   "inputs": [
    {
@@ -43,7 +43,7 @@
    ],
    "inputs": [
     {
-     "image": "ghcr.io/railwayapp/railpack-builder:mise-2026.10.15"
+     "image": "ghcr.io/railwayapp/railpack-builder:mise-2026.12.15"
     }
    ],
    "name": "packages:mise",
@@ -74,6 +74,10 @@
     {
      "dest": "shared/go.mod",
      "src": "shared/go.mod"
+    },
+    {
+     "dest": "worker/go.mod",
+     "src": "worker/go.mod"
     },
     {
      "cmd": "go mod download"

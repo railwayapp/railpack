@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	semver "github.com/Masterminds/semver/v3"
 	"github.com/charmbracelet/log"
 	"github.com/railwayapp/railpack/core/app"
 	"github.com/railwayapp/railpack/core/generate"
@@ -27,27 +28,33 @@ const (
 	PLAYWRIGHT_INSTALL_VAR = "NODE_PLAYWRIGHT_INSTALL"
 )
 
+// MAINTENANCE keep this aligned with the latest lib requirements for puppeteer and any other popular packages
+
 var nodeRuntimeDepRequirements = map[string][]string{
 	// To find the latest list: run `npx puppeteer@latest install --help` and inspect docs.
-	"puppeteer": {"xvfb", "libasound2", "libatk1.0-0", "libc6", "libcairo2", "libcups2", "libdbus-1-3", "libexpat1", "libfontconfig1", "libgbm1", "libgcc1", "libgdk-pixbuf-2.0-0", "libglib2.0-0", "libgtk-3-0", "libnspr4", "libpango-1.0-0", "libpangocairo-1.0-0", "libstdc++6", "libx11-6", "libx11-xcb1", "libxcb1", "libxcomposite1", "libxcursor1", "libxdamage1", "libxext6", "libxfixes3", "libxi6", "libxrandr2", "libxrender1", "libxss1", "libxtst6", "ca-certificates", "fonts-liberation", "libnss3", "lsb-release", "xdg-utils", "wget"},
+	// https://pptr.dev/troubleshooting
+	// Debian 13 renamed some of these libraries to t64 packages. Puppeteer's list also includes libatk-bridge.
+	"puppeteer": {"xvfb", "libasound2t64", "libatk-bridge2.0-0t64", "libatk1.0-0t64", "libc6", "libcairo2", "libcups2t64", "libdbus-1-3", "libexpat1", "libfontconfig1", "libgbm1", "libgcc1", "libgdk-pixbuf-2.0-0", "libglib2.0-0t64", "libgtk-3-0t64", "libnspr4", "libpango-1.0-0", "libpangocairo-1.0-0", "libstdc++6", "libx11-6", "libx11-xcb1", "libxcb1", "libxcomposite1", "libxcursor1", "libxdamage1", "libxext6", "libxfixes3", "libxi6", "libxrandr2", "libxrender1", "libxss1", "libxtst6", "ca-certificates", "fonts-liberation", "libnss3", "lsb-release", "xdg-utils", "wget"},
 }
 
 var nodeDefaultExcludePatterns = []string{"node_modules"}
 
-// Keep this aligned with Playwright's Chromium deps in nativeDeps.ts:
+// TODO why do we have a separate map for this? Can't we just merge into nodeRuntimeDepRequirements?
+// Keep this aligned with Playwright's Chromium deps in nativeDeps.ts.
+// This copy is the debian13 chromium list because the runtime image is Debian 13.
 // https://github.com/microsoft/playwright/blob/main/packages/playwright-core/src/server/registry/nativeDeps.ts
 // Keep these explicit because --with-deps installs them in the builder, not the runtime image.
 var nodePlaywrightRuntimeDependencies = []string{
-	"libasound2",
-	"libatk-bridge2.0-0",
-	"libatk1.0-0",
-	"libatspi2.0-0",
+	"libasound2t64",
+	"libatk-bridge2.0-0t64",
+	"libatk1.0-0t64",
+	"libatspi2.0-0t64",
 	"libcairo2",
-	"libcups2",
+	"libcups2t64",
 	"libdbus-1-3",
 	"libdrm2",
 	"libgbm1",
-	"libglib2.0-0",
+	"libglib2.0-0t64",
 	"libnspr4",
 	"libnss3",
 	"libpango-1.0-0",
@@ -400,12 +407,13 @@ func (p *NodeProvider) InstallNodeDeps(ctx *generate.GenerateContext, install *g
 		})
 		ctx.Logger.LogInfo("Installing %s@%s with Corepack", pmName, pmVersion)
 
+		corepackPkg := corepackPackage(ctx.Resolver.ResolveVersion("node"))
 		install.AddCommands([]plan.Command{
 			plan.NewCopyCommand(findPackageManifest(ctx.App)),
 			// corepack will detect the package manager version from package.json, safe to assume the user is properly
 			// specifying the version they want there, no need to check other version specifications.
 			// corepack *used* to be bundled with node, but as of v25 it's not, so we install it explicitly
-			plan.NewExecShellCommand("npm i -g corepack@latest && corepack enable && corepack prepare --activate"),
+			plan.NewExecShellCommand(fmt.Sprintf("npm i -g %s && corepack enable && corepack prepare --activate", corepackPkg)),
 		})
 	}
 	install.AddCommands([]plan.Command{
@@ -416,6 +424,39 @@ func (p *NodeProvider) InstallNodeDeps(ctx *generate.GenerateContext, install *g
 	})
 
 	p.packageManager.installDependencies(ctx, p.workspace, install, p.usesCorepack())
+}
+
+// MAINTENANCE keep this compatibility table aligned with engines.node in the latest corepack release, adding a new pinned minor entry when corepack@latest bumps its minimum Node version
+// https://github.com/nodejs/corepack/blob/main/package.json
+// https://registry.npmjs.org/corepack
+// Keep the latest corepack where supported; older Node releases need a compatible minor line, newest first.
+func corepackPackage(nodeVersion string) string {
+	version, err := semver.NewVersion(nodeVersion)
+	if err != nil {
+		return "corepack@latest"
+	}
+
+	for _, compatibility := range []struct {
+		nodeRange string
+		pkg       string
+	}{
+		{"^22.22.2 || ^24.15.0 || >=26.0.0", "corepack@latest"},
+		{"^20.10.0 || ^22.11.0 || >=24.0.0", "corepack@0.34"},
+		{"^18.17.1 || ^20.10.0 || >=22.11.0", "corepack@0.33"},
+		{"^18.17.1 || >=20.10.0", "corepack@0.30"},
+		{">=16.20.0", "corepack@0.20"},
+		{">=14.14.0", "corepack@0.17"},
+	} {
+		constraint, err := semver.NewConstraint(compatibility.nodeRange)
+		if err != nil {
+			panic(err)
+		}
+		if constraint.Check(version) {
+			return compatibility.pkg
+		}
+	}
+
+	return "corepack@latest"
 }
 
 // resolve node version from package.json or ENV (takes precedence over mise or railpack defaults)

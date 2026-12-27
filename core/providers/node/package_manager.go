@@ -19,9 +19,12 @@ const (
 	PackageManagerYarn1     PackageManager = "yarn1"
 	PackageManagerYarnBerry PackageManager = "yarnberry"
 
-	DEFAULT_PNPM_VERSION = "9"
-	PNPM_HOME            = "/opt/pnpm"
-	PNPM_STORE_DIR       = PNPM_HOME + "/store"
+	// MAINTENANCE keep this aligned with the latest pnpm version continuing to receive security updates
+	// https://github.com/pnpm/pnpm/security/policy
+	DEFAULT_PNPM_VERSION = "12"
+
+	PNPM_HOME      = "/opt/pnpm"
+	PNPM_STORE_DIR = PNPM_HOME + "/store"
 )
 
 func (p *PackageJson) hasProductionDependency(dependency string) bool {
@@ -188,13 +191,13 @@ func (p PackageManager) installDeps(ctx *generate.GenerateContext, install *gene
 			// package.json parsing may also override Railpack's requested engines or lockfile fallback via
 			// `devEngines.packageManager` or `packageManager` (including values with a hash suffix), so the
 			// resolved version is the authoritative version that will actually be installed.
-			if usesPnpmBinSubdir(resolvePnpmVersion(ctx)) {
+			if usesPnpmBinSubdir(ctx.Resolver.ResolveVersion("pnpm")) {
 				pnpmBinPath = PNPM_HOME + "/bin"
 			}
 
 			// The path must be added before `pnpm add -g`, otherwise pnpm errors that the global bin dir is not in PATH
 			install.AddPaths([]string{pnpmBinPath})
-			install.AddCommand(plan.NewExecCommand("pnpm add -g node-gyp"))
+			install.AddCommand(plan.NewExecCommand("pnpm add -g " + nodeGypPackage(ctx.Resolver.ResolveVersion("node"))))
 		}
 
 		if ctx.App.HasFile("pnpm-lock.yaml") {
@@ -232,29 +235,38 @@ func usesPnpmBinSubdir(version string) bool {
 	return pnpmVersion.Compare(pnpmPathLayoutVersion) >= 0
 }
 
-// resolvePnpmVersion returns the mise-resolved pnpm version (e.g. "11.5.1").
-//
-// This exists only to normalize the Node ecosystem's x-range engines notation (e.g. "11.5.x") into a
-// concrete semver. We let mise do the resolution instead of reimplementing npm's range semantics ourselves.
-// Falls back to the requested version string if resolution fails; the real error is surfaced later when
-// the context resolves packages for the plan.
-//
-// Some build configuration depends on the exact pnpm version that exists, which is why this is critical.
-// TODO we should make this a generic function with a mise tool name param
-func resolvePnpmVersion(ctx *generate.GenerateContext) string {
-	if pkgs, err := ctx.Resolver.ResolvePackages(); err == nil {
-		if pnpm, ok := pkgs["pnpm"]; ok && pnpm.ResolvedVersion != nil {
-			return *pnpm.ResolvedVersion
+// MAINTENANCE keep this compatibility table aligned with engines.node in the latest node-gyp release, adding a new pinned major entry (and updating TestNodeGypPackageMatchesNodeCompatibility) when node-gyp@latest bumps its minimum Node version
+// https://github.com/nodejs/node-gyp/blob/main/package.json
+// https://registry.npmjs.org/node-gyp
+// Keep the latest node-gyp unpinned where supported; older Node releases need a compatible major.
+// Ranges follow engines.node in each node-gyp major's package.json, newest first.
+func nodeGypPackage(nodeVersion string) string {
+	version, err := semver.NewVersion(nodeVersion)
+	if err != nil {
+		return "node-gyp"
+	}
+
+	for _, compatibility := range []struct {
+		nodeRange string
+		pkg       string
+	}{
+		{"^22.22.2 || ^24.15.0 || >=26.0.0", "node-gyp"},
+		{"^20.17.0 || >=22.9.0", "node-gyp@12"},
+		{"^18.17.0 || >=20.5.0", "node-gyp@11"},
+		{"^16.14.0 || >=18.0.0", "node-gyp@10"},
+		{"^12.13.0 || ^14.13.0 || >=16.0.0", "node-gyp@9"},
+	} {
+		constraint, err := semver.NewConstraint(compatibility.nodeRange)
+		if err != nil {
+			panic(err)
+		}
+		if constraint.Check(version) {
+			return compatibility.pkg
 		}
 	}
 
-	if requested := ctx.Resolver.Get("pnpm"); requested != nil {
-		return requested.Version
-	}
-
-	return ""
+	return "node-gyp"
 }
-
 func (p PackageManager) PruneDeps(ctx *generate.GenerateContext, prune *generate.CommandStepBuilder) {
 	prune.AddCache(p.GetInstallCache(ctx))
 
@@ -279,7 +291,7 @@ func (p PackageManager) PruneDeps(ctx *generate.GenerateContext, prune *generate
 }
 
 func (p PackageManager) prunePnpm(ctx *generate.GenerateContext, prune *generate.CommandStepBuilder) {
-	pnpmVersion, err := semver.NewVersion(resolvePnpmVersion(ctx))
+	pnpmVersion, err := semver.NewVersion(ctx.Resolver.ResolveVersion("pnpm"))
 
 	// pnpm 8.15.6 added the --ignore-scripts flag to the prune command
 	// https://github.com/pnpm/pnpm/releases/tag/v8.15.6
@@ -383,6 +395,7 @@ func (p PackageManager) GetPackageManagerPackages(ctx *generate.GenerateContext,
 	if p == PackageManagerPnpm {
 		pnpm := packages.Default("pnpm", DEFAULT_PNPM_VERSION)
 
+		// MAINTENANCE add additional lockfile versions => pnpm version mappings
 		lockfile, err := ctx.App.ReadFile("pnpm-lock.yaml")
 		if err == nil {
 			switch {
@@ -396,7 +409,7 @@ func (p PackageManager) GetPackageManagerPackages(ctx *generate.GenerateContext,
 				packages.Version(pnpm, "8", "pnpm-lock.yaml")
 			case strings.HasPrefix(lockfile, "lockfileVersion: '9.0'") || strings.HasPrefix(lockfile, "lockfileVersion: 9.0"):
 				// pnpm 9 introduced lockfileVersion 9.0.
-				// pnpm 10 and 11 continue using the same 9.0 format (no bump).
+				// pnpm 10, 11, and 12 still write 9.0, so this stays on the oldest release that can read it.
 				packages.Version(pnpm, "9", "pnpm-lock.yaml")
 			default:
 				log.Warnf("could not detect pnpm lockfile version")

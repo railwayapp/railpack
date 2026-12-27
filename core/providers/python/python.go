@@ -9,11 +9,14 @@ import (
 	"github.com/charmbracelet/log"
 	"github.com/railwayapp/railpack/core/generate"
 	"github.com/railwayapp/railpack/core/plan"
+	"github.com/railwayapp/railpack/core/resolver"
 	"github.com/railwayapp/railpack/internal/utils"
 )
 
 const (
+	// MAINTENANCE should match the oldest Python version continuing to receive security updates
 	DEFAULT_PYTHON_VERSION = "3.13"
+
 	UV_CACHE_DIR           = "/opt/uv-cache"
 	PIP_CACHE_DIR          = "/opt/pip-cache"
 	VENV_PATH              = "/app/.venv"
@@ -22,19 +25,20 @@ const (
 	PLAYWRIGHT_INSTALL_VAR = "PYTHON_PLAYWRIGHT_INSTALL"
 )
 
-// Keep this aligned with Playwright's Chromium deps in nativeDeps.ts:
+// MAINTENANCE keep this aligned with Playwright's Chromium deps in nativeDeps.ts.
+// This copy is the debian13 chromium list because the runtime image is Debian 13.
 // https://github.com/microsoft/playwright/blob/main/packages/playwright-core/src/server/registry/nativeDeps.ts
 var pythonPlaywrightRuntimeDependencies = []string{
-	"libasound2",
-	"libatk-bridge2.0-0",
-	"libatk1.0-0",
-	"libatspi2.0-0",
+	"libasound2t64",
+	"libatk-bridge2.0-0t64",
+	"libatk1.0-0t64",
+	"libatspi2.0-0t64",
 	"libcairo2",
-	"libcups2",
+	"libcups2t64",
 	"libdbus-1-3",
 	"libdrm2",
 	"libgbm1",
-	"libglib2.0-0",
+	"libglib2.0-0t64",
 	"libnspr4",
 	"libnss3",
 	"libpango-1.0-0",
@@ -154,17 +158,19 @@ func (p *PythonProvider) GetStartCommand(ctx *generate.GenerateContext) string {
 
 	mainPythonFile := p.getMainPythonFile(ctx)
 	hasMainPythonFile := mainPythonFile != ""
+	mainModule := strings.TrimSuffix(mainPythonFile, ".py")
 
 	if p.isFasthtml(ctx) && hasMainPythonFile && p.usesDep(ctx, "uvicorn") {
-		startCommand = "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}"
+		startCommand = fmt.Sprintf("uvicorn %s:app --host 0.0.0.0 --port ${PORT:-8000}", mainModule)
 	}
 
-	if p.isFastapi(ctx) && hasMainPythonFile && p.usesDep(ctx, "uvicorn") {
-		startCommand = "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}"
+	// fastapi's standard extra installs uvicorn without a direct server dependency
+	if p.isFastapi(ctx) && hasMainPythonFile && (p.usesProductionDep(ctx, "uvicorn") || p.usesProductionDep(ctx, "fastapi[standard]")) {
+		startCommand = fmt.Sprintf("uvicorn %s:app --host 0.0.0.0 --port ${PORT:-8000}", mainModule)
 	}
 
 	if p.isFlask(ctx) && hasMainPythonFile && p.usesDep(ctx, "gunicorn") {
-		startCommand = "gunicorn --bind 0.0.0.0:${PORT:-8000} main:app"
+		startCommand = fmt.Sprintf("gunicorn --bind 0.0.0.0:${PORT:-8000} %s:app", mainModule)
 	}
 
 	if startCommand == "" && hasMainPythonFile {
@@ -423,6 +429,33 @@ func (p *PythonProvider) InstallMisePackages(ctx *generate.GenerateContext, mise
 	// Disable Python compilation to avoid incompatibility issues with some packages
 	// https://mise.jdx.dev/lang/python.html#python.compile
 	miseStep.AddMiseSetting("python.compile", false)
+
+	p.suggestExplicitPythonVersion(ctx)
+}
+
+// suggests an explicit interpreter when requires-python is present and the default is still selected
+//
+// - mise deliberately does not select interpreters from compatibility ranges
+// - resolving combined bounds, compatible releases (~=), and exclusions (!=) here would need a separate pep 440 resolver
+//
+// https://github.com/jdx/mise/discussions/4258
+func (p *PythonProvider) suggestExplicitPythonVersion(ctx *generate.GenerateContext) {
+	if pkg := ctx.Resolver.Get("python"); pkg == nil || pkg.Source != resolver.DefaultSource {
+		return
+	}
+
+	var manifest pyprojectManifest
+	if err := ctx.App.ReadTOML("pyproject.toml", &manifest); err != nil {
+		return
+	}
+	if strings.TrimSpace(manifest.Project.RequiresPython) == "" {
+		return
+	}
+
+	ctx.Logger.LogSuggestion(
+		"`requires-python` in `pyproject.toml` does not select the Python version. Set `.python-version` or `RAILPACK_PYTHON_VERSION` to a compatible version",
+		"/config/resolving-errors#python-version-mismatch",
+	)
 }
 
 func (p *PythonProvider) GetPythonEnvVars(ctx *generate.GenerateContext) map[string]string {
@@ -600,7 +633,7 @@ func (p *PythonProvider) isFlask(ctx *generate.GenerateContext) bool {
 }
 
 func (p *PythonProvider) isFastapi(ctx *generate.GenerateContext) bool {
-	return p.usesDep(ctx, "fastapi")
+	return p.usesProductionDep(ctx, "fastapi")
 }
 
 func (p *PythonProvider) getRuntime(ctx *generate.GenerateContext) string {
@@ -617,15 +650,17 @@ func (p *PythonProvider) getRuntime(ctx *generate.GenerateContext) string {
 	return "python"
 }
 
-// Mapping of python dependencies to required apt packages
+// MAINTENANCE keep this aligned with the latest Python package requirements
 
 var pythonBuildDepRequirements = map[string][]string{
-	"pycairo": {"libcairo2-dev"},
+	// pkg-config is how pycairo finds cairo at build time.
+	// https://pycairo.readthedocs.io/en/latest/getting_started.html
+	"pycairo": {"libcairo2-dev", "pkg-config"},
 }
 
 var pythonRuntimeDepRequirements = map[string][]string{
 	"pycairo":   {"libcairo2"},
 	"pdf2image": {"poppler-utils"},
 	"pydub":     {"ffmpeg"},
-	"pymovie":   {"ffmpeg", "qt5-qmake", "qtbase5-dev", "qtbase5-dev-tools", "qttools5-dev-tools", "libqt5core5a", "python3-pyqt5"},
+	"pymovie":   {"ffmpeg", "qt5-qmake", "qtbase5-dev", "qtbase5-dev-tools", "qttools5-dev-tools", "libqt5core5t64", "python3-pyqt5"},
 }

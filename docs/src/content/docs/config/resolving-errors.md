@@ -3,6 +3,81 @@ title: Resolving Errors
 description: Solutions to common build and deployment errors
 ---
 
+## Python
+
+### Python version mismatch
+
+If the installed Python version does not satisfy `requires-python` in
+`pyproject.toml`, a uv build can fail during `uv sync` with:
+
+```text
+error: No interpreter found for Python >=3.11, <3.13 in managed installations or search path
+
+hint: A managed Python download is available for Python >=3.11, <3.13, but Python downloads are set to 'never'
+```
+
+`requires-python` declares the versions your project supports. It does not
+select the interpreter installed during the build. Without an explicit version,
+the default Python version is used, which may fall outside that range.
+Builds set `UV_PYTHON_DOWNLOADS=never`, so uv cannot download a replacement.
+
+Choose a version that satisfies the constraint and add a `.python-version`
+file at your application's root. For `>=3.11,<3.13`, use Python 3.12:
+
+```text title=".python-version"
+3.12
+```
+
+Commit the file and rebuild. Alternatively, set the build environment variable
+`RAILPACK_PYTHON_VERSION=3.12`. This variable takes precedence over version files,
+so update or remove it if it selects an incompatible version.
+
+Keep `requires-python` in `pyproject.toml` to describe your project's supported
+versions. See [Python version selection](/languages/python#versions) for all
+supported version sources.
+
+## Node.js
+
+### Why do pnpm native module builds fail on Node.js 20?
+
+When a dependency such as `better-sqlite3` needs to compile from source, its
+installation script invokes `node-gyp`. On Node.js 20, this can fail before
+compilation starts with an error from `undici`, such as:
+
+```text
+TypeError: webidl.util.markAsUncloneable is not a function
+```
+
+or:
+
+```text
+TypeError: Cannot read properties of undefined (reading 'bind')
+```
+
+The pnpm install step selects `node-gyp` based on the resolved Node.js version,
+but edge cases can still produce an incompatible combination. Older Node.js
+versions use a compatible `node-gyp` major, such as `node-gyp@12` for Node.js
+20.20.2. Compatible newer Node.js versions keep the unversioned install.
+
+If the installed `node-gyp` requires a newer Node.js version than your
+application uses, its own dependencies can fail before compilation starts.
+For example, `node-gyp` 13 requires Node.js
+`^22.22.2 || ^24.15.0 || >=26.0.0` and does not support Node.js 20. Your
+application's lock file does not pin this separate global installation.
+
+If your build still shows this mismatch, update your builder or switch to a
+supported Node.js LTS release, such as the latest Node.js 24. Set
+`RAILPACK_NODE_VERSION=24`, or update your project's
+[Node.js version configuration](/languages/node#nodejs). A prebuilt native binary
+may bypass compilation, so a successful install on another machine does not
+rule out this mismatch.
+
+pnpm's `engineStrict` setting can reject an incompatible package during
+installation, but it does not select an older compatible release. Enabling it
+alone will not fix the build. See the
+[pnpm documentation](https://pnpm.io/settings/cli#enginestrict) and
+[issue #727](https://github.com/railwayapp/railpack/issues/727) for details.
+
 ## Playwright
 
 ### Why does the Playwright installation hang or fail?
