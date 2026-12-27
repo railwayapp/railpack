@@ -355,7 +355,7 @@ func (p *RustProvider) InstallMisePackages(ctx *generate.GenerateContext, miseSt
 
 	if cargoToml != nil && cargoToml.Package.RustVersion != "" {
 		// Newer versions of Rust allow the `rust-version` field in Cargo.toml
-		if version := utils.ExtractSemverVersion(cargoToml.Package.RustVersion); version != "" {
+		if version := utils.ExtractSemverVersion(string(cargoToml.Package.RustVersion)); version != "" {
 			miseStep.Version(rust, version, "Cargo.toml")
 		}
 	}
@@ -515,24 +515,24 @@ type CargoTOML struct {
 	Workspace         WorkspaceConfig `toml:"workspace,omitempty"`
 }
 
+// Only lists the fields railpack reads. Cargo allows several types for many of the others (`publish = ["registry"]`,
+// `version.workspace = true`), and a type mismatch on any listed field fails the whole manifest.
 type PackageInfo struct {
-	Name          string   `toml:"name"`
-	Version       string   `toml:"version"`
-	RustVersion   string   `toml:"rust-version,omitempty"`
-	Authors       []string `toml:"authors,omitempty"`
-	Edition       string   `toml:"edition,omitempty"`
-	Description   string   `toml:"description,omitempty"`
-	License       string   `toml:"license,omitempty"`
-	Repository    string   `toml:"repository,omitempty"`
-	Homepage      string   `toml:"homepage,omitempty"`
-	Documentation string   `toml:"documentation,omitempty"`
-	Keywords      []string `toml:"keywords,omitempty"`
-	Categories    []string `toml:"categories,omitempty"`
-	Readme        string   `toml:"readme,omitempty"`
-	Exclude       []string `toml:"exclude,omitempty"`
-	Include       []string `toml:"include,omitempty"`
-	Publish       bool     `toml:"publish,omitempty"`
-	DefaultRun    string   `toml:"default-run,omitempty"`
+	Name        string            `toml:"name"`
+	RustVersion inheritableString `toml:"rust-version,omitempty"`
+	Edition     inheritableString `toml:"edition,omitempty"`
+	DefaultRun  string            `toml:"default-run,omitempty"`
+}
+
+// a package field that is either a string or `{ workspace = true }`, inherited values are left empty
+// https://doc.rust-lang.org/cargo/reference/workspaces.html#the-package-table
+type inheritableString string
+
+func (s *inheritableString) UnmarshalTOML(value any) error {
+	if str, ok := value.(string); ok {
+		*s = inheritableString(str)
+	}
+	return nil
 }
 
 type Dependency struct {
