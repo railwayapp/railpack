@@ -283,7 +283,7 @@ func (p *NodeProvider) GetStartCommand(ctx *generate.GenerateContext) string {
 		return "node .output/server/index.mjs"
 	} else if start := p.getTanstackStartCommand(ctx); start != "" {
 		return start
-	} else if start := p.getSvelteKitStartCommand(); start != "" {
+	} else if start := p.getSvelteKitStartCommand(ctx); start != "" {
 		return start
 	} else if pkg, _, ok := p.resolveNxDeployPackage(ctx); ok {
 		// Prefer next start from the app dir so prune does not require the nx CLI at runtime
