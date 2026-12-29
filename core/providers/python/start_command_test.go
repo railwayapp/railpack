@@ -208,3 +208,96 @@ func TestFrameworkStartCommandsUseDetectedModule(t *testing.T) {
 		})
 	}
 }
+
+func TestFlaskDetectionUsesProductionDependencies(t *testing.T) {
+	tests := []struct {
+		name         string
+		manifestName string
+		contents     string
+		wantRuntime  string
+	}{
+		{
+			name:         "requirements comment",
+			manifestName: "requirements.txt",
+			contents:     "fastapi\nuvicorn\ngunicorn\n# migrated away from flask\n",
+			wantRuntime:  "fastapi",
+		},
+		{
+			name:         "similarly named package",
+			manifestName: "requirements.txt",
+			contents:     "fastapi\nuvicorn\ngunicorn\nopentelemetry-instrumentation-flask\n",
+			wantRuntime:  "fastapi",
+		},
+		{
+			name:         "requirements production flask",
+			manifestName: "requirements.txt",
+			contents:     "Flask[async]>=3.1\ngunicorn\n",
+			wantRuntime:  "flask",
+		},
+		{
+			name:         "both frameworks explicitly installed",
+			manifestName: "requirements.txt",
+			contents:     "fastapi\nuvicorn\nflask\ngunicorn\n",
+			wantRuntime:  "flask",
+		},
+		{
+			name:         "pyproject development flask",
+			manifestName: "pyproject.toml",
+			contents:     "[project]\ndependencies = [\"fastapi\", \"uvicorn\", \"gunicorn\"]\n[dependency-groups]\ndev = [\"flask\"]\n",
+			wantRuntime:  "fastapi",
+		},
+		{
+			name:         "pyproject optional flask",
+			manifestName: "pyproject.toml",
+			contents:     "[project]\ndependencies = [\"fastapi\", \"uvicorn\", \"gunicorn\"]\n[project.optional-dependencies]\nweb = [\"flask\"]\n",
+			wantRuntime:  "fastapi",
+		},
+		{
+			name:         "pyproject production flask",
+			manifestName: "pyproject.toml",
+			contents:     "[project]\ndependencies = [\"Flask>=3.1\", \"gunicorn\"]\n",
+			wantRuntime:  "flask",
+		},
+		{
+			name:         "Poetry development flask",
+			manifestName: "pyproject.toml",
+			contents:     "[tool.poetry.dependencies]\nfastapi = \"*\"\nuvicorn = \"*\"\ngunicorn = \"*\"\n[tool.poetry.group.dev.dependencies]\nflask = \"*\"\n",
+			wantRuntime:  "fastapi",
+		},
+		{
+			name:         "Poetry production flask",
+			manifestName: "pyproject.toml",
+			contents:     "[tool.poetry.dependencies]\nFlask = \"*\"\ngunicorn = \"*\"\n",
+			wantRuntime:  "flask",
+		},
+		{
+			name:         "Pipenv development flask",
+			manifestName: "Pipfile",
+			contents:     "[packages]\nfastapi = \"*\"\nuvicorn = \"*\"\ngunicorn = \"*\"\n[dev-packages]\nflask = \"*\"\n",
+			wantRuntime:  "fastapi",
+		},
+		{
+			name:         "Pipenv production flask",
+			manifestName: "Pipfile",
+			contents:     "[packages]\nFlask = \"*\"\ngunicorn = \"*\"\n",
+			wantRuntime:  "flask",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			appDirectory := t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(appDirectory, tt.manifestName), []byte(tt.contents), 0644))
+			require.NoError(t, os.WriteFile(filepath.Join(appDirectory, "main.py"), nil, 0644))
+			ctx := testingUtils.CreateGenerateContext(t, appDirectory)
+			provider := PythonProvider{}
+
+			expectedStartCommand := "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}"
+			if tt.wantRuntime == "flask" {
+				expectedStartCommand = "gunicorn --bind 0.0.0.0:${PORT:-8000} main:app"
+			}
+			require.Equal(t, expectedStartCommand, provider.GetStartCommand(ctx))
+			require.Equal(t, tt.wantRuntime, provider.getRuntime(ctx))
+		})
+	}
+}

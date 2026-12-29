@@ -629,7 +629,7 @@ func (p *PythonProvider) isFasthtml(ctx *generate.GenerateContext) bool {
 }
 
 func (p *PythonProvider) isFlask(ctx *generate.GenerateContext) bool {
-	return p.usesDep(ctx, "flask")
+	return p.usesProductionDep(ctx, "flask")
 }
 
 func (p *PythonProvider) isFastapi(ctx *generate.GenerateContext) bool {
