@@ -5,7 +5,9 @@ import (
 	"go/build/constraint"
 	"go/parser"
 	"go/token"
+	"go/version"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/railwayapp/railpack/core/generate"
@@ -153,25 +155,52 @@ func (p *GoProvider) InstallGoDeps(ctx *generate.GenerateContext, install *gener
 		}
 	}
 
-	install.AddCommand(plan.NewExecCommand("go mod download"))
-
-	ctx.Logger.LogInfo("Using go mod")
+	// go mod download always uses module mode, even when go build can use vendor/ offline
+	if p.usesVendor(ctx) {
+		ctx.Logger.LogInfo("Using vendored Go dependencies")
+	} else {
+		install.AddCommand(plan.NewExecCommand("go mod download"))
+		ctx.Logger.LogInfo("Using go mod")
+	}
 
 	if !p.hasCGOEnabled(ctx) {
 		install.AddEnvVars(map[string]string{"CGO_ENABLED": "0"})
 	}
 }
 
+func (p *GoProvider) usesVendor(ctx *generate.GenerateContext) bool {
+	const manifest = "vendor/modules.txt"
+	if ctx.App.IsExcluded(manifest) {
+		return false
+	}
+	contents, err := ctx.App.ReadFile(manifest)
+	if err != nil {
+		return false
+	}
+
+	// Go applies repeated flags in order, so the last -mod wins
+	for _, flag := range slices.Backward(strings.Fields(ctx.Env.GetVariable("GOFLAGS"))) {
+		name, mode, _ := strings.Cut(flag, "=")
+		if name == "-mod" || name == "--mod" {
+			return mode == "vendor"
+		}
+	}
+
+	// go work vendor marks the first line so Go can distinguish a workspace from a root module
+	header, _, _ := strings.Cut(contents, "\n")
+	if p.isGoWorkspace(ctx) {
+		return header == "## workspace"
+	}
+	return header != "## workspace" && version.Compare("go"+p.extractGoVersionFromMod(ctx), "go1.14") >= 0
+}
+
 func (p *GoProvider) extractGoVersionFromMod(ctx *generate.GenerateContext) string {
 	if goModContents, err := ctx.App.ReadFile("go.mod"); err == nil {
-		// Split content into lines and look for "go X.XX" line
-		lines := strings.SplitSeq(string(goModContents), "\n")
-		for line := range lines {
-			if strings.HasPrefix(strings.TrimSpace(line), "go ") {
-				// Extract version number
-				if goVersion := strings.TrimSpace(strings.TrimPrefix(line, "go")); goVersion != "" {
-					return goVersion
-				}
+		// the go directive can contain tabs and a trailing comment
+		for line := range strings.SplitSeq(goModContents, "\n") {
+			directive, _, _ := strings.Cut(line, "//")
+			if fields := strings.Fields(directive); len(fields) == 2 && fields[0] == "go" {
+				return fields[1]
 			}
 		}
 	}
