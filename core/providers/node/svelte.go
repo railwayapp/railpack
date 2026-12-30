@@ -15,8 +15,11 @@ func (p *NodeProvider) configureSvelteKit(ctx *generate.GenerateContext, build *
 	build.AddVariables(map[string]string{"GCP_BUILDPACKS": "true"})
 }
 
-func (p *NodeProvider) getSvelteKitStartCommand() string {
-	if !p.isSvelteKit() || !p.usesSvelteKitAdapterAuto() {
+func (p *NodeProvider) getSvelteKitStartCommand(ctx *generate.GenerateContext) string {
+	// adapter-auto is steered to adapter-node at build time, so both emit the same Node server.
+	// Nx workspaces share root dependencies across apps, so leave adapter-node to the Nx start command there.
+	usesAdapterNode := p.hasDependency("@sveltejs/adapter-node") && !p.isNx(ctx)
+	if !p.isSvelteKit() || (!p.usesSvelteKitAdapterAuto() && !usesAdapterNode) {
 		return ""
 	}
 
