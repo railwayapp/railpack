@@ -45,7 +45,8 @@
    "GEM_PATH": "/usr/local/bundle",
    "LD_PRELOAD": "libjemalloc.so.2",
    "MALLOC_ARENA_MAX": "2",
-   "RAILPACK_VERSION": "dev"
+   "RAILPACK_VERSION": "dev",
+   "RAILS_ENV": "production"
   }
  },
  "steps": [
@@ -168,7 +169,8 @@
     "GEM_HOME": "/usr/local/bundle",
     "GEM_PATH": "/usr/local/bundle",
     "LD_PRELOAD": "libjemalloc.so.2",
-    "MALLOC_ARENA_MAX": "2"
+    "MALLOC_ARENA_MAX": "2",
+    "RAILS_ENV": "production"
    }
   },
   {

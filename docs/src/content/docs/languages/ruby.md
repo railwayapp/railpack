@@ -70,6 +70,11 @@ Railpack detects Rails projects by:
 
 - Presence of `config/application.rb`
 
+Rails apps build and run with `RAILS_ENV=production` unless you set
+`RAILS_ENV` yourself. Production mode needs a `SECRET_KEY_BASE` or
+`RAILS_MASTER_KEY` variable at runtime. Asset precompilation runs with
+`SECRET_KEY_BASE_DUMMY=1`, so the build itself does not need either.
+
 ### Databases
 
 Railpack automatically installs system dependencies for common databases:

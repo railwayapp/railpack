@@ -87,6 +87,7 @@ func (p *RubyProvider) Plan(ctx *generate.GenerateContext) error {
 
 	ctx.Deploy.StartCmd = p.GetStartCommand(ctx)
 	maps.Copy(ctx.Deploy.Variables, p.GetRubyEnvVars(ctx))
+	maps.Copy(ctx.Deploy.Variables, p.getRailsEnvVars(ctx))
 	p.AddRuntimeDeps(ctx)
 
 	ctx.Deploy.AddInputs([]plan.Layer{
@@ -188,6 +189,7 @@ func (p *RubyProvider) Build(ctx *generate.GenerateContext, build *generate.Comm
 	build.Secrets = []string{}
 	build.UseSecretsWithPrefixes([]string{"RAILS", "BUNDLE", "BOOTSNAP", "SPROCKETS", "WEBPACKER", "ASSET", "DISABLE_SPRING"})
 	build.AddEnvVars(p.GetRubyEnvVars(ctx))
+	build.AddEnvVars(p.getRailsEnvVars(ctx))
 	build.AddInput(plan.NewLocalLayer())
 	outputs := []string{"/app"}
 	// Only compile assets if a Rails app have an asset pipeline gem
@@ -195,7 +197,10 @@ func (p *RubyProvider) Build(ctx *generate.GenerateContext, build *generate.Comm
 	// do not come with the asset pipelines because they have no assets.
 	// [0] https://guides.rubyonrails.org/api_app.html
 	if p.usesRails(ctx) && p.usesAssetPipeline(ctx) {
-		build.AddCommand(plan.NewExecCommand("bundle exec rake assets:precompile"))
+		// Rails 7.1+ swaps in a throwaway secret_key_base when SECRET_KEY_BASE_DUMMY is set, so precompiling
+		// in production needs no real secret. Inline so it never reaches the runtime image.
+		// https://github.com/rails/rails/blob/v7.1.0/railties/lib/rails/application.rb#L466-L476
+		build.AddCommand(plan.NewExecShellCommand("SECRET_KEY_BASE_DUMMY=1 bundle exec rake assets:precompile"))
 	}
 
 	if p.usesRails(ctx) && p.usesDep(ctx, "bootsnap") {
@@ -302,6 +307,16 @@ func (p *RubyProvider) GetRubyEnvVars(ctx *generate.GenerateContext) map[string]
 		"MALLOC_ARENA_MAX": "2",
 		"LD_PRELOAD":       "libjemalloc.so.2",
 	}
+}
+
+func (p *RubyProvider) getRailsEnvVars(ctx *generate.GenerateContext) map[string]string {
+	if !p.usesRails(ctx) || ctx.Env.GetVariable("RAILS_ENV") != "" {
+		return map[string]string{}
+	}
+
+	// Rails falls back to development without RAILS_ENV, which serves debug pages and blocks unknown hosts
+	// https://guides.rubyonrails.org/configuring.html#rails-environment-settings
+	return map[string]string{"RAILS_ENV": "production"}
 }
 
 func (p *RubyProvider) usesPostgres(ctx *generate.GenerateContext) bool {

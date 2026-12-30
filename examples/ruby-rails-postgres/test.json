@@ -7,7 +7,9 @@
       "expectedOutput": "Hello from Ruby: 3.2.1"
     },
     "envs": {
-      "DATABASE_URL": "postgresql://rails_user:rails_password@postgres:5432/rails_db"
+      "DATABASE_URL": "postgresql://rails_user:rails_password@postgres:5432/rails_db",
+      // RAILS_ENV defaults to production, which requires a secret_key_base at runtime
+      "SECRET_KEY_BASE": "test-secret-key-base"
     }
   }
 ]
