@@ -134,6 +134,20 @@ func TestGetPackageManagerPackages_PnpmLockfileVersion(t *testing.T) {
 			wantSource:  "pnpm-lock.yaml",
 		},
 		{
+			// boot document holding packageManagerDependencies comes first, so the file starts with `---`
+			name:        "lockfile 9.0 with boot document",
+			lockfile:    "---\nlockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    packageManagerDependencies:\n      pnpm:\n        specifier: 12.3.4\n        version: 12.3.4\n---\nlockfileVersion: '9.0'\n\nsettings:\n  autoInstallPeers: true\n",
+			wantVersion: "9",
+			wantSource:  "pnpm-lock.yaml",
+		},
+		{
+			// CRLF line endings, e.g. a lockfile checked out on Windows
+			name:        "lockfile 9.0 with boot document and CRLF",
+			lockfile:    "---\r\nlockfileVersion: '9.0'\r\n\r\nimporters:\r\n",
+			wantVersion: "9",
+			wantSource:  "pnpm-lock.yaml",
+		},
+		{
 			name:        "unknown lockfile keeps default",
 			lockfile:    "lockfileVersion: '99.0'\n",
 			wantVersion: DEFAULT_PNPM_VERSION,
