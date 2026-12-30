@@ -512,10 +512,15 @@ func (p *PhpProvider) phpImagePackage(ctx *generate.GenerateContext) (*generate.
 	if composerJson, err := p.readComposerJson(ctx); err == nil {
 		phpVersion := objx.New(composerJson).Get("require.php")
 		if phpVersion.IsStr() {
-			if after, ok := strings.CutPrefix(phpVersion.Str(), "^"); ok {
-				imageStep.Version(php, after, "composer.json > require > php")
-			} else {
-				imageStep.Version(php, phpVersion.Str(), "composer.json > require > php")
+			const source = "composer.json > require > php"
+			version := strings.TrimPrefix(phpVersion.Str(), "^")
+			imageStep.Version(php, version, source)
+
+			if requirements := readPHPRequirements(ctx, phpVersion.Str()); requirements != nil {
+				ctx.Resolver.SetVersionFallback(php, func(version string) bool {
+					// An explicit Railpack package override must still take precedence.
+					return ctx.Resolver.Get("php").Source == source && !requirements.lockAllows(version)
+				}, requirements.compatibleVersions)
 			}
 		}
 	}

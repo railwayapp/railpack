@@ -26,6 +26,10 @@ type RequestedPackage struct {
 	// If set, the resolver will use this function to determine if a version is available
 	IsVersionAvailable func(version string) bool
 
+	// Optional provider-specific fallback when the normal resolved version is incompatible.
+	NeedsVersionFallback func(version string) bool
+	FallbackVersions     func(versions []string) []string
+
 	// If true, the package will not be installed with mise
 	// but the version will still be resolved and displayed in the output
 	SkipMiseInstall bool
@@ -94,6 +98,19 @@ func (r *Resolver) ResolvePackages() (map[string]*ResolvedPackage, error) {
 
 			if latestVersion == "" {
 				return nil, fmt.Errorf("no version available for %s %s", name, pkg.Version)
+			}
+
+			if pkg.NeedsVersionFallback != nil && pkg.NeedsVersionFallback(latestVersion) {
+				// The provider can consider versions outside the original fuzzy prefix.
+				// If no compatible image exists, retain the original resolution.
+				if allVersions, err := r.mise.GetAllVersions(name, ""); err == nil {
+					for _, version := range pkg.FallbackVersions(allVersions) {
+						if pkg.IsVersionAvailable(version) {
+							latestVersion = version
+							break
+						}
+					}
+				}
 			}
 		} else {
 			// Otherwise, we just get the latest version
@@ -174,6 +191,13 @@ func (r *Resolver) SetPreviousVersion(name, version string) {
 
 func (r *Resolver) SetVersionAvailable(ref PackageRef, isVersionAvailable func(version string) bool) {
 	r.packages[ref.Name].IsVersionAvailable = isVersionAvailable
+}
+
+// SetVersionFallback installs optional compatibility and preference checks for a package
+// with a custom availability validator. Candidates are returned in preference order.
+func (r *Resolver) SetVersionFallback(ref PackageRef, needsFallback func(string) bool, candidates func([]string) []string) {
+	r.packages[ref.Name].NeedsVersionFallback = needsFallback
+	r.packages[ref.Name].FallbackVersions = candidates
 }
 
 func (r *Resolver) SetSkipMiseInstall(ref PackageRef, skipMiseInstall bool) {
