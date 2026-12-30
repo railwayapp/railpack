@@ -120,7 +120,10 @@ func (m *Mise) GetAllVersions(pkg, version string) ([]string, error) {
 
 	var output string
 	for _, queryVersion := range versionQueryCandidates(version) {
-		query := fmt.Sprintf("%s@%s", pkg, queryVersion)
+		query := pkg
+		if queryVersion != "" {
+			query = fmt.Sprintf("%s@%s", pkg, queryVersion)
+		}
 		output, err = m.runCmdWithEnv([]string{"MISE_NO_CONFIG=1", "MISE_PARANOID=1"}, "ls-remote", query)
 		if err == nil && strings.TrimSpace(output) != "" {
 			break
