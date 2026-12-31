@@ -70,6 +70,42 @@ func TestPnpmNodeGypSelectionUsesResolvedNodeVersion(t *testing.T) {
 	}
 }
 
+func TestNpmShrinkwrapInstallInputs(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		manager  PackageManager
+		files    []string
+		excluded []string
+		pattern  string
+		want     []string
+	}{
+		{"root", PackageManagerNpm, []string{"npm-shrinkwrap.json"}, nil, "", []string{"npm-shrinkwrap.json"}},
+		{"custom pattern", PackageManagerNpm, []string{"npm-shrinkwrap.json"}, nil, "npm-shrinkwrap.json", []string{"npm-shrinkwrap.json"}},
+		{"both locks", PackageManagerNpm, []string{"npm-shrinkwrap.json", "package-lock.json"}, nil, "", []string{"npm-shrinkwrap.json", "package-lock.json"}},
+		{"ignored", PackageManagerNpm, []string{"npm-shrinkwrap.json", "package-lock.json"}, []string{"npm-shrinkwrap.json"}, "", []string{"package-lock.json"}},
+		{"directory", PackageManagerNpm, []string{"npm-shrinkwrap.json/child"}, nil, "", nil},
+		{"nested only", PackageManagerNpm, []string{"examples/npm-shrinkwrap.json"}, nil, "", nil},
+		{"other manager", PackageManagerPnpm, []string{"npm-shrinkwrap.json"}, nil, "", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for _, file := range append(tc.files, "package.json", "index.js") {
+				path := filepath.Join(dir, file)
+				require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+				require.NoError(t, os.WriteFile(path, []byte("{}"), 0o644))
+			}
+			ctx := testingUtils.CreateGenerateContext(t, dir)
+			require.NoError(t, ctx.App.SetExcludePatterns(tc.excluded))
+
+			ctx.Env.Variables["RAILPACK_NODE_INSTALL_PATTERNS"] = tc.pattern
+			files := tc.manager.SupportingInstallFiles(ctx)
+
+			want := append(tc.want, "package.json")
+			require.ElementsMatch(t, want, files)
+		})
+	}
+}
+
 func TestInstallDeps_NpmInstallOverride(t *testing.T) {
 	tmpDir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "package.json"), []byte("{}"), 0o644))

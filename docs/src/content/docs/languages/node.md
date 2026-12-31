@@ -211,6 +211,10 @@ files, but there are also a few additional framework specific files that are
 included if they exist in your app. This behavior is disabled if a `preinstall`
 or `postinstall` script is detected in the `package.json` file.
 
+For npm projects, Railpack includes the root `npm-shrinkwrap.json` in the
+install step. npm gives this file precedence over `package-lock.json` when
+both are present.
+
 You can include additional files or directories to include by setting the
 `RAILPACK_NODE_INSTALL_PATTERNS` environment variable. This should be a space
 separated list of patterns to include. Patterns will automatically be prefixed
