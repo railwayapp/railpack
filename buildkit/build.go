@@ -26,7 +26,6 @@ import (
 	"github.com/moby/buildkit/session/secrets/secretsprovider"
 	"github.com/moby/buildkit/util/appcontext"
 	_ "github.com/moby/buildkit/util/grpcutil/encoding/proto"
-	"github.com/moby/buildkit/util/progress/progressui"
 	"github.com/railwayapp/railpack/core"
 	"github.com/railwayapp/railpack/core/plan"
 	"github.com/tonistiigi/fsutil"
@@ -130,7 +129,22 @@ func BuildWithBuildkitClient(appDir string, plan *plan.BuildPlan, opts BuildWith
 
 	core.PrettyPrintSectionHeader(os.Stdout, "Starting Docker Build...")
 
-	ch := make(chan *client.SolveStatus)
+	appFS, err := fsutil.NewFS(appDir)
+	if err != nil {
+		return fmt.Errorf("error creating FS: %w", err)
+	}
+
+	if opts.OutputDir != "" {
+		err = os.MkdirAll(opts.OutputDir, 0755)
+		if err != nil {
+			return fmt.Errorf("error creating output directory: %w", err)
+		}
+	}
+
+	ch, progressDone, err := startProgress(ctx, os.Stdout, opts.ProgressMode)
+	if err != nil {
+		return fmt.Errorf("failed to create progress display: %w", err)
+	}
 
 	var pipeR *io.PipeReader
 	var pipeW *io.PipeWriter
@@ -150,41 +164,6 @@ func BuildWithBuildkitClient(appDir string, plan *plan.BuildPlan, opts BuildWith
 			cmd.Stderr = os.Stderr
 			errCh <- cmd.Run()
 		}()
-	}
-
-	progressDone := make(chan bool)
-	go func() {
-		displayCh := make(chan *client.SolveStatus)
-		go func() {
-			for s := range ch {
-				displayCh <- s
-			}
-			close(displayCh)
-		}()
-
-		progressMode := progressui.AutoMode
-		switch opts.ProgressMode {
-		case "plain":
-			progressMode = progressui.PlainMode
-		case "tty":
-			progressMode = progressui.TtyMode
-		}
-
-		display, err := progressui.NewDisplay(os.Stdout, progressMode)
-		if err != nil {
-			log.Error("failed to create progress display", "error", err)
-		}
-
-		_, err = display.UpdateFrom(ctx, displayCh)
-		if err != nil {
-			log.Error("failed to update progress display", "error", err)
-		}
-		progressDone <- true
-	}()
-
-	appFS, err := fsutil.NewFS(appDir)
-	if err != nil {
-		return fmt.Errorf("error creating FS: %w", err)
 	}
 
 	log.Debugf("Building image for %s with BuildKit %s", platforms.Format(buildPlatform), info.BuildkitVersion.Version)
@@ -231,11 +210,6 @@ func BuildWithBuildkitClient(appDir string, plan *plan.BuildPlan, opts BuildWith
 
 	// Save the resulting filesystem to a directory
 	if opts.OutputDir != "" {
-		err = os.MkdirAll(opts.OutputDir, 0755)
-		if err != nil {
-			return fmt.Errorf("error creating output directory: %w", err)
-		}
-
 		solveOpts.Exports = []client.ExportEntry{
 			{
 				Type:      client.ExporterLocal,
