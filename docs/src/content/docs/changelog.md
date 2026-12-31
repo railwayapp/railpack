@@ -7,6 +7,73 @@ tableOfContents:
   maxHeadingLevel: 2
 ---
 
+## v0.46.2
+December 22, 2026 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.46.2)
+
+### Mise Upgrades
+
+Updated mise from v2026.12.3 to [v2026.12.12](https://github.com/jdx/mise/releases/tag/v2026.12.12).
+
+* **Node.js release-age dating:** `minimum_release_age` now uses when a Node.js release was actually published via `SHASUMS256.txt` instead of its earlier `index.json` build date, so newly published patch and security releases stay held back for the full cooldown window. ([v2026.12.7](https://github.com/jdx/mise/releases/tag/v2026.12.7))
+* **Locked Python builds:** checksum-only Python entries in `mise.lock` now resolve the exact pinned `python-build-standalone` build in safe mode even after upstream rebuilds, preventing checksum-mismatch failures. ([v2026.12.8](https://github.com/jdx/mise/releases/tag/v2026.12.8))
+* **bun `npm:` install scripts:** when `npm.package_manager = "bun"` is used without `allow_builds`, dependency install scripts (including packages previously on bun's default trusted list such as `sharp` and `argon2`) no longer run unless explicitly enabled via `allow_builds`. ([v2026.12.11](https://github.com/jdx/mise/releases/tag/v2026.12.11))
+* **Java 8 version resolution:** major-version queries such as `java@temurin-8` and `java@liberica-8` now resolve to Java 8 `8u` releases. ([v2026.12.11](https://github.com/jdx/mise/releases/tag/v2026.12.11))
+
+**Full Changelog**: [v0.46.1...v0.46.2](https://github.com/railwayapp/railpack/compare/v0.46.1...v0.46.2)
+
+*Internal updates to test snapshots, dependencies, lockfiles, and maintenance comments by @championswimmer and @iloveitaly.*
+
+## v0.46.1
+December 9, 2026 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.46.1)
+
+### Providers
+
+#### Fixed
+
+* **Node:** pnpm installs now select a [compatible node-gyp version](https://railpack.com/config/resolving-errors#nodejs) based on the resolved Node.js version, so native dependencies compile correctly on older Node releases. by @iloveitaly in [#810](https://github.com/railwayapp/railpack/pull/810)
+* **Go:** projects with a library package at the root now build the executable under `cmd/` instead of trying to build the non-executable root package, following the documented [main package resolution order](https://railpack.com/languages/golang). by @RaphaelFakhri in [#767](https://github.com/railwayapp/railpack/pull/767)
+
+### CLI
+
+#### Fixed
+
+* **Build cache:** builds using two or more secrets now hash secrets in a stable order, fixing spurious cache misses between identical runs. by @shubhamkapoor01 in [#815](https://github.com/railwayapp/railpack/pull/815)
+* **Secrets:** secrets matched by prefix (e.g. `NPM_`, `PIP_`) now keep a stable sorted order, keeping generated build plans deterministic across runs. by @shubhamkapoor01 in [#816](https://github.com/railwayapp/railpack/pull/816)
+
+**Full Changelog**: [v0.46.0...v0.46.1](https://github.com/railwayapp/railpack/compare/v0.46.0...v0.46.1)
+
+## v0.46.0
+December 7, 2026 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.46.0)
+
+### Breaking Changes
+
+* **FastAPI server detection:** FastAPI server detection now ignores comments and development-only dependencies, so projects relying on those must list `uvicorn` or `fastapi[standard]` in production dependencies. ([#835]([#835](https://github.com/railwayapp/railpack/pull/835)#user-content-breaking-changes))
+
+### Providers
+
+#### New
+
+* **Python:** [FastAPI](https://railpack.com/languages/python#fastapi) apps using `fastapi[standard]` now get a uvicorn start command without declaring `uvicorn` separately, including combined extras and Poetry/Pipenv `extras` tables. Declare `fastapi[standard]` in production dependencies, for example `dependencies = ["fastapi[standard]"]` in `pyproject.toml`, to start with `uvicorn <module>:app`. by @iloveitaly in [#835](https://github.com/railwayapp/railpack/pull/835)
+* **Python:** builds now suggest an explicit interpreter when `requires-python` is present without a pinned version, linking to [version-mismatch troubleshooting](https://railpack.com/config/resolving-errors#python-version-mismatch). Add a `.python-version` file containing `3.12` or set `RAILPACK_PYTHON_VERSION=3.12` to satisfy ranges like `>=3.11,<3.13`. by @iloveitaly in [#835](https://github.com/railwayapp/railpack/pull/835)
+
+#### Fixed
+
+* **Python:** [FastAPI, FastHTML, and Flask start commands](https://railpack.com/languages/python) now use the detected entry file instead of hardcoding `main:app`, so `server.py` starts as `server:app`. by @iloveitaly in [#835](https://github.com/railwayapp/railpack/pull/835)
+* **Node:** builds on older Node versions now install a compatible `corepack@0.x` release instead of `corepack@latest`, fixing install failures when the latest Corepack requires a newer Node. by @iloveitaly in [#873](https://github.com/railwayapp/railpack/pull/873)
+
+### Mise Upgrades
+
+Updated mise from v2026.11.12 to [v2026.12.3](https://github.com/jdx/mise/releases/tag/v2026.12.3).
+
+* **ubi backend removed:** `mise.toml` entries using `ubi:` tools now fail to install, so switch them to `github:` (or `gitlab:`) and regenerate lockfiles. ([v2026.11.15](https://github.com/jdx/mise/releases/tag/v2026.11.15))
+* **Fail-closed install verification:** `github:`/`gitlab:`/`forgejo:` tools without a readable checksum, unverifiable Node `SHASUMS256.txt` signatures, and unreadable aqua checksums now fail instead of installing silently. ([v2026.11.15](https://github.com/jdx/mise/releases/tag/v2026.11.15))
+* **Removed deprecated config forms:** old `[env]` spellings (`mise.file`, `value`/`values`) and `shorthands_file` no longer parse, so use `_.file` with `path` and `[plugins]`. ([v2026.12.0](https://github.com/jdx/mise/releases/tag/v2026.12.0))
+* **GitHub download retries:** tool downloads retry GitHub CDN `618` errors instead of failing with a checksum mismatch or installing an error page. ([v2026.12.0](https://github.com/jdx/mise/releases/tag/v2026.12.0))
+
+**Full Changelog**: [v0.45.0...v0.46.0](https://github.com/railwayapp/railpack/compare/v0.45.0...v0.46.0)
+
+*Internal maintenance for Go and Bun dependencies, lockfiles, snapshots, and resolver refactoring by @iloveitaly.*
+
 ## v0.45.0
 December 2, 2026 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.45.0)
 
@@ -882,38 +949,6 @@ https://railpack.com/languages/dotnet). by @iloveitaly in [#401](https://github.
 [#410](https://github.com/railwayapp/railpack/pull/410)
 
 **Full Changelog**: [v0.15.3...v0.15.4](https://github.com/railwayapp/railpack/compare/v0.15.3...v0.15.4)
-
-## v0.15.4
-December 20, 2025 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.15.4)
-
-### Providers
-
-#### Fixed
-
-* **Dotnet:** set aspnet content root to properly find configuration files by @iloveitaly and @Mohs9n in [#396](https://github.com/railwayapp/railpack/pull/396)
-* **Erlang:** There is an underlying bug in mise that causes the version selection to break. This has been fixed within Railpack and an upstream change has been submitted to mise.
-
-**Full Changelog**: [v0.15.2...v0.15.3](https://github.com/railwayapp/railpack/compare/v0.15.2...v0.15.3)
-
-## v0.15.3
-December 19, 2025 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.15.3)
-
-### What's Changed
-* sync mise version between Go code and Dockerfile by @coffee-cup in [#394](https://github.com/railwayapp/railpack/pull/394)
-
-**Full Changelog**: [v0.15.2...v0.15.3](https://github.com/railwayapp/railpack/compare/v0.15.2...v0.15.3)
-
-## v0.15.2
-December 19, 2025 · [GitHub release](https://github.com/railwayapp/railpack/releases/tag/v0.15.2)
-
-### What's Changed
-* update mise veresions by @coffee-cup in [#389](https://github.com/railwayapp/railpack/pull/389)
-* build mise image faster by @coffee-cup in [#390](https://github.com/railwayapp/railpack/pull/390)
-* release build mise for now by @coffee-cup in [#391](https://github.com/railwayapp/railpack/pull/391)
-* install mise from script by @coffee-cup in [#392](https://github.com/railwayapp/railpack/pull/392)
-* fix builder mise location by @coffee-cup in [#393](https://github.com/railwayapp/railpack/pull/393)
-
-**Full Changelog**: [v0.15.1...v0.15.2](https://github.com/railwayapp/railpack/compare/v0.15.1...v0.15.2)
 
 ## Older releases
 

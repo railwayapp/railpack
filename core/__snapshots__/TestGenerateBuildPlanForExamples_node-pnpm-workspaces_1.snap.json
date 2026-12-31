@@ -89,7 +89,7 @@
    ],
    "inputs": [
     {
-     "image": "ghcr.io/railwayapp/railpack-builder:mise-2026.12.3"
+     "image": "ghcr.io/railwayapp/railpack-builder:mise-2026.12.19"
     }
    ],
    "name": "packages:mise",
@@ -140,7 +140,7 @@
      "path": "/opt/pnpm"
     },
     {
-     "cmd": "pnpm add -g node-gyp"
+     "cmd": "pnpm add -g node-gyp@11"
     },
     {
      "cmd": "pnpm install --frozen-lockfile --prefer-offline"
@@ -196,7 +196,7 @@
    ],
    "inputs": [
     {
-     "image": "ghcr.io/railwayapp/railpack-runtime:mise-2026.12.3"
+     "image": "ghcr.io/railwayapp/railpack-runtime:mise-2026.12.19"
     }
    ],
    "name": "packages:apt:runtime"
