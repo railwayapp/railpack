@@ -2,6 +2,7 @@ package node
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	semver "github.com/Masterminds/semver/v3"
@@ -160,7 +161,7 @@ func (p PackageManager) installDeps(ctx *generate.GenerateContext, install *gene
 
 	switch p {
 	case PackageManagerNpm:
-		if !ctx.App.HasFile("package-lock.json") {
+		if npmLockfile(ctx.App) == "" {
 			ctx.Logger.LogSuggestion("Add a `package-lock.json` for more deterministic installs", "/architecture/recommendations")
 		}
 
@@ -382,6 +383,11 @@ func (p PackageManager) SupportingInstallFiles(ctx *generate.GenerateContext) []
 			customFiles, _ := ctx.App.FindFiles("**/" + pat)
 			allFiles = append(allFiles, customFiles...)
 		}
+	}
+
+	// Only the root shrinkwrap controls this install. Nested ones may belong to unrelated projects.
+	if p == PackageManagerNpm && npmLockfile(ctx.App) == npmShrinkwrap && !slices.Contains(allFiles, npmShrinkwrap) {
+		allFiles = append(allFiles, npmShrinkwrap)
 	}
 
 	return allFiles

@@ -681,8 +681,8 @@ func (p *NodeProvider) getPackageManager(ctx *generate.GenerateContext) PackageM
 		}
 	}
 
-	if app.HasFile("package-lock.json") {
-		ctx.Logger.LogWarn("package-lock.json detected, assuming npm")
+	if lockfile := npmLockfile(app); lockfile != "" {
+		ctx.Logger.LogWarn("%s detected, assuming npm", lockfile)
 	} else {
 		ctx.Logger.LogWarn("No node package manager detected, using npm")
 	}
@@ -692,6 +692,19 @@ func (p *NodeProvider) getPackageManager(ctx *generate.GenerateContext) PackageM
 	)
 
 	return PackageManagerNpm
+}
+
+const npmShrinkwrap = "npm-shrinkwrap.json"
+
+// npm gives the root shrinkwrap precedence over package-lock.json.
+// https://docs.npmjs.com/cli/v11/configuring-npm/npm-shrinkwrap-json/
+func npmLockfile(a *app.App) string {
+	for _, name := range []string{npmShrinkwrap, "package-lock.json"} {
+		if files, err := a.FindFiles(name); err == nil && len(files) > 0 {
+			return name
+		}
+	}
+	return ""
 }
 
 func (p *NodeProvider) GetPackageJson(app *app.App) (*PackageJson, error) {
