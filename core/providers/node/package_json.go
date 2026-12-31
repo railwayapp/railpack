@@ -11,15 +11,16 @@ type WorkspacesConfig struct {
 }
 
 type PackageJson struct {
-	Name            string            `json:"name"`
-	Version         string            `json:"version"`
-	Scripts         map[string]string `json:"scripts"`
-	PackageManager  *string           `json:"packageManager"`
-	Dependencies    map[string]string `json:"dependencies"`
-	DevDependencies map[string]string `json:"devDependencies"`
-	Engines         map[string]string `json:"engines"`
-	Main            string            `json:"main"`
-	Workspaces      []string          `json:"-"`
+	Name                 string            `json:"name"`
+	Version              string            `json:"version"`
+	Scripts              map[string]string `json:"scripts"`
+	PackageManager       *string           `json:"packageManager"`
+	Dependencies         map[string]string `json:"dependencies"`
+	OptionalDependencies map[string]string `json:"optionalDependencies"`
+	DevDependencies      map[string]string `json:"devDependencies"`
+	Engines              map[string]string `json:"engines"`
+	Main                 string            `json:"main"`
+	Workspaces           []string          `json:"-"`
 }
 
 func NewPackageJson() *PackageJson {
@@ -56,7 +57,11 @@ func (p *PackageJson) hasLocalDependency() bool {
 	maps.Copy(allDeps, p.Dependencies)
 	maps.Copy(allDeps, p.DevDependencies)
 
-	for _, dependency := range allDeps {
+	return containsFileReference(allDeps)
+}
+
+func containsFileReference(deps map[string]string) bool {
+	for _, dependency := range deps {
 		if strings.HasPrefix(dependency, "file:") {
 			return true
 		}

@@ -109,8 +109,10 @@ func (p PackageManager) installDependencies(ctx *generate.GenerateContext, works
 	hasPreInstall := false
 	hasPostInstall := false
 	hasPrepare := false
+	hasLocalOptional := false
 
 	for _, packageJson := range packageJsons {
+		hasLocalOptional = hasLocalOptional || containsFileReference(packageJson.OptionalDependencies)
 		hasPreInstall = hasPreInstall || (packageJson.Scripts != nil && packageJson.Scripts["preinstall"] != "")
 		hasPostInstall = hasPostInstall || (packageJson.Scripts != nil && packageJson.Scripts["postinstall"] != "")
 		hasPrepare = hasPrepare || (packageJson.Scripts != nil && packageJson.Scripts["prepare"] != "")
@@ -125,6 +127,9 @@ func (p PackageManager) installDependencies(ctx *generate.GenerateContext, works
 
 		// Use all secrets for the install step if there are any pre/post install scripts
 		install.UseSecrets([]string{"*"})
+	} else if hasLocalOptional {
+		// npm can skip a missing optional archive. Keep the existing cache invalidation rules.
+		install.AddInput(plan.NewLocalLayer())
 	} else {
 		files := p.SupportingInstallFiles(ctx)
 		for _, file := range files {
