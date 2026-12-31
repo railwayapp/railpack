@@ -470,13 +470,23 @@ func (p *PythonProvider) GetPythonEnvVars(ctx *generate.GenerateContext) map[str
 }
 
 func (p *PythonProvider) copyInstallFiles(ctx *generate.GenerateContext, install *generate.CommandStepBuilder) {
-	if p.installNeedsAllFiles(ctx) {
+	var requirements []string
+	var needsSource bool
+	if p.hasRequirements(ctx) {
+		requirements, needsSource = pipInstallFiles(ctx.App)
+	} else {
+		needsSource = p.pyprojectNeedsAllFiles(ctx)
+	}
+	if needsSource {
 		install.AddInput(plan.NewLocalLayer())
 		return
 	}
 
+	for _, file := range requirements {
+		install.AddCommand(plan.NewCopyCommand(file))
+	}
+
 	patterns := []string{
-		"requirements.txt",
 		"pyproject.toml",
 		"Pipfile",
 		"poetry.lock",
@@ -493,13 +503,7 @@ func (p *PythonProvider) copyInstallFiles(ctx *generate.GenerateContext, install
 	}
 }
 
-// inspect python dependency files and determine if local packages are referenced, and therefore all files are required
-// for installation.
-func (p *PythonProvider) installNeedsAllFiles(ctx *generate.GenerateContext) bool {
-	if requirementsContent, err := ctx.App.ReadFile("requirements.txt"); err == nil {
-		return strings.Contains(requirementsContent, "file://")
-	}
-
+func (p *PythonProvider) pyprojectNeedsAllFiles(ctx *generate.GenerateContext) bool {
 	// inspect pyproject.toml for local path references or uv workspace usage
 	if pyprojectContent, err := ctx.App.ReadFile("pyproject.toml"); err == nil {
 		if strings.Contains(pyprojectContent, "file://") || strings.Contains(pyprojectContent, "path = ") {
