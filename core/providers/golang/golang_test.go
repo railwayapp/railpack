@@ -179,6 +179,18 @@ func TestGolangBuildCommand(t *testing.T) {
 			expectedCmd: `go build -ldflags="-w -s" -o out ./server`,
 		},
 		{
+			// aaa-demo sorts before server but is not in the go.work use list, so go build would reject it
+			name: "builds workspace module from go.work use list, ignoring excluded modules",
+			files: map[string]string{
+				"go.work":          "go 1.25\n\nuse ./server\n",
+				"aaa-demo/go.mod":  "module example.com/aaa-demo\n\ngo 1.25\n",
+				"aaa-demo/main.go": "package main\n\nfunc main() {}\n",
+				"server/go.mod":    "module example.com/server\n\ngo 1.25\n",
+				"server/main.go":   "package main\n\nfunc main() {}\n",
+			},
+			expectedCmd: `go build -ldflags="-w -s" -o out ./server`,
+		},
+		{
 			name: "falls back to building main.go when no go.mod or go.work exists",
 			files: map[string]string{
 				"main.go": "package main\n\nfunc main() {}\n",

@@ -306,6 +306,20 @@ func (p *GoProvider) isGoMod(ctx *generate.GenerateContext) bool {
 }
 
 func (p *GoProvider) GoWorkspacePackages(ctx *generate.GenerateContext) []string {
+	// go build rejects modules missing from the go.work use list, so only those modules are candidates
+	if contents, err := ctx.App.ReadFile("go.work"); err == nil {
+		var packages []string
+		for _, dir := range parseGoWorkUseDirs(string(contents)) {
+			if dir == "." || strings.HasPrefix(dir, "../") {
+				continue
+			}
+			if ctx.App.HasFile(filepath.Join(dir, "go.mod")) {
+				packages = append(packages, dir)
+			}
+		}
+		return packages
+	}
+
 	var packages []string
 
 	goModFiles, err := ctx.App.FindFiles("**/go.mod")
@@ -323,6 +337,37 @@ func (p *GoProvider) GoWorkspacePackages(ctx *generate.GenerateContext) []string
 	}
 
 	return packages
+}
+
+// extracts the module directories from go.work use directives, in file order
+func parseGoWorkUseDirs(contents string) []string {
+	var dirs []string
+	inUseBlock := false
+
+	for line := range strings.SplitSeq(contents, "\n") {
+		if i := strings.Index(line, "//"); i >= 0 {
+			line = line[:i]
+		}
+		line = strings.TrimSpace(line)
+
+		switch {
+		case inUseBlock && line == ")":
+			inUseBlock = false
+		case inUseBlock && line != "":
+			dirs = append(dirs, cleanGoWorkDir(line))
+		case line == "use (":
+			inUseBlock = true
+		case strings.HasPrefix(line, "use "):
+			dirs = append(dirs, cleanGoWorkDir(strings.TrimSpace(strings.TrimPrefix(line, "use "))))
+		}
+	}
+
+	return dirs
+}
+
+func cleanGoWorkDir(dir string) string {
+	dir = strings.Trim(dir, "\"`")
+	return filepath.ToSlash(filepath.Clean(dir))
 }
 
 func (p *GoProvider) isGoWorkspace(ctx *generate.GenerateContext) bool {
