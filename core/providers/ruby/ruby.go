@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"maps"
+	"regexp"
 	"strings"
 
 	"github.com/railwayapp/railpack/core/generate"
@@ -392,22 +393,26 @@ func parseBundlerVersionFromGemfile(ctx *generate.GenerateContext) string {
 	return "bundler"
 }
 
+const gemfileString = `"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'`
+
+// capture only literal path options, consuming comments and unrelated strings as whole tokens
+var gemfilePathPattern = regexp.MustCompile(
+	`(?m)#.*|(?:\bpath:|:path\s*=>)\s*(` + gemfileString + `)[ \t\r]*(?:[,)}]|#.*|$)|` + gemfileString,
+)
+
 func parseLocalPathsFromGemfile(ctx *generate.GenerateContext) []string {
 	gemfile, err := ctx.App.ReadFile("Gemfile")
 	if err != nil {
 		return []string{}
 	}
 
-	scanner := bufio.NewScanner(strings.NewReader(string(gemfile)))
 	paths := []string{}
-
-	for scanner.Scan() {
-		line := scanner.Text()
-		if strings.Contains(line, "path:") {
-			p := strings.TrimSpace(strings.Split(line, "path:")[1])
-			paths = append(paths, strings.Trim(p, "\""))
+	for _, match := range gemfilePathPattern.FindAllStringSubmatch(gemfile, -1) {
+		quoted := match[1]
+		if len(quoted) <= 2 || (quoted[0] == '"' && strings.Contains(quoted, "#{")) {
+			continue
 		}
+		paths = append(paths, quoted[1:len(quoted)-1])
 	}
-
 	return paths
 }
