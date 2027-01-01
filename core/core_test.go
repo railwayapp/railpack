@@ -311,6 +311,7 @@ func TestGenerateBuildPlan_StaticSiteMetadata(t *testing.T) {
 	}{
 		{"../examples/node-vite-react", "/app/dist", "vite", "assets", "true"},
 		{"../examples/node-astro", "/app/dist", "astro", "_astro", "true"},
+		{"../examples/node-next-spa", "/app/out", "next", "_next/static", ""},
 		{"../examples/staticfile-index", "/app", "", "", ""},
 		{"../examples/staticfile-index-fallback", "", "", "", "true"},
 	}

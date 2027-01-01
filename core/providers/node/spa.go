@@ -94,8 +94,10 @@ func (p *NodeProvider) DeploySPA(ctx *generate.GenerateContext, build *generate.
 		)
 	}
 
-	// default all paths to use the root index.html by default on SPA apps, but allow the user to override
-	indexFallback := true
+	// Unknown paths get the root index.html on single-page apps. A Next.js
+	// static export has a page per route and a 404.html, so unknown paths get
+	// that page with a 404 instead. A Staticfile can override either.
+	indexFallback := spaFramework != "next"
 	if indexFallbackConfig := staticfile.GetIndexFallback(ctx); indexFallbackConfig != nil {
 		indexFallback = *indexFallbackConfig
 	}
