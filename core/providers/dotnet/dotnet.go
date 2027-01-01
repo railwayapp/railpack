@@ -157,6 +157,16 @@ func (p *DotnetProvider) Install(ctx *generate.GenerateContext, install *generat
 		plan.NewCopyCommand("nuget.config*"),
 		plan.NewCopyCommand("*.csproj"),
 		plan.NewCopyCommand("global.json*"),
+	})
+
+	// publish uses --no-restore, so the assets file must reflect MSBuild imports and the NuGet lock file
+	for _, name := range []string{"Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props", "packages.lock.json"} {
+		if files, err := ctx.App.FindFiles(name); err == nil && len(files) > 0 {
+			install.AddCommand(plan.NewCopyCommand(name))
+		}
+	}
+
+	install.AddCommands([]plan.Command{
 		plan.NewExecCommand(fmt.Sprintf("mkdir -p %s", DOTNET_DEPENDENCIES_ROOT)),
 		plan.NewExecCommand(`dotnet restore`),
 	})
