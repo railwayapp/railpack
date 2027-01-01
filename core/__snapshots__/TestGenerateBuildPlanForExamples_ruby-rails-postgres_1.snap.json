@@ -45,7 +45,8 @@
    "GEM_PATH": "/usr/local/bundle",
    "LD_PRELOAD": "libjemalloc.so.2",
    "MALLOC_ARENA_MAX": "2",
-   "RAILPACK_VERSION": "dev"
+   "RAILPACK_VERSION": "dev",
+   "RAILS_ENV": "production"
   }
  },
  "steps": [
@@ -148,7 +149,8 @@
   {
    "commands": [
     {
-     "cmd": "bundle exec rake assets:precompile"
+     "cmd": "sh -c 'SECRET_KEY_BASE_DUMMY=1 bundle exec rake assets:precompile'",
+     "customName": "SECRET_KEY_BASE_DUMMY=1 bundle exec rake assets:precompile"
     },
     {
      "cmd": "bundle exec bootsnap precompile app/ lib/"
@@ -171,7 +173,8 @@
     "GEM_HOME": "/usr/local/bundle",
     "GEM_PATH": "/usr/local/bundle",
     "LD_PRELOAD": "libjemalloc.so.2",
-    "MALLOC_ARENA_MAX": "2"
+    "MALLOC_ARENA_MAX": "2",
+    "RAILS_ENV": "production"
    }
   },
   {
