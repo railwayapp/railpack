@@ -54,7 +54,7 @@ func (p *JavaProvider) Plan(ctx *generate.GenerateContext) error {
 			build.AddCommand(plan.NewExecCommand("chmod +x mvnw"))
 		}
 
-		build.AddCommand(plan.NewExecCommand(fmt.Sprintf("%s -DoutputFile=target/mvn-dependency-list.log -B -DskipTests clean dependency:list install -Pproduction", p.getMavenExe(ctx))))
+		build.AddCommand(plan.NewExecCommand(fmt.Sprintf("%s %s -DoutputFile=target/mvn-dependency-list.log -B -DskipTests clean dependency:list install -Pproduction", p.getMavenExe(ctx), mavenCacheArgs)))
 		build.AddCache(p.mavenCache(ctx))
 	}
 
