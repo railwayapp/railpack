@@ -16,8 +16,12 @@ func (p *JavaProvider) getMavenExe(ctx *generate.GenerateContext) string {
 	return "mvn"
 }
 
+// keep mvn install outputs local and separate downloads from any existing flat repository entries
+const mavenCacheArgs = "-Daether.enhancedLocalRepository.split=true " +
+	"-Daether.enhancedLocalRepository.splitRemoteRepository=true"
+
 func (p *JavaProvider) mavenCache(ctx *generate.GenerateContext) string {
-	return ctx.Caches.AddCache(MAVEN_CACHE_KEY, ".m2/repository")
+	return ctx.Caches.AddCache(MAVEN_CACHE_KEY, "/root/.m2/repository/cached")
 }
 
 func getMavenPortConfig(ctx *generate.GenerateContext) string {

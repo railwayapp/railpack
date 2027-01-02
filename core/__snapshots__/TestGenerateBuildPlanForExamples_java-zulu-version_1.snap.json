@@ -1,7 +1,7 @@
 {
  "caches": {
   "maven": {
-   "directory": ".m2/repository",
+   "directory": "/root/.m2/repository/cached",
    "type": "shared"
   }
  },
@@ -71,7 +71,7 @@
    ],
    "commands": [
     {
-     "cmd": "mvn -DoutputFile=target/mvn-dependency-list.log -B -DskipTests clean dependency:list install -Pproduction"
+     "cmd": "mvn -Daether.enhancedLocalRepository.split=true -Daether.enhancedLocalRepository.splitRemoteRepository=true -DoutputFile=target/mvn-dependency-list.log -B -DskipTests clean dependency:list install -Pproduction"
     }
    ],
    "inputs": [

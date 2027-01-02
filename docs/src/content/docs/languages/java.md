@@ -30,4 +30,12 @@ The Java version is determined in the following order:
 
 ## BuildKit Caching
 
-The Java provider will cache build artifacts &mdash; for Gradle, `~/.gradle` under the key `gradle`, and, for Maven, `.m2/repository` under `maven`.
+Gradle caches `~/.gradle` under the key `gradle`.
+
+The default Maven build enables Maven Resolver's split local repository. BuildKit
+caches downloaded dependencies and plugins in `/root/.m2/repository/cached` under
+the key `maven`. Downloads are grouped by remote repository ID. Artifacts
+produced by `mvn install` stay in the current build.
+
+Older Maven wrappers without split repository support and projects that change
+the local repository path may skip this cache.
